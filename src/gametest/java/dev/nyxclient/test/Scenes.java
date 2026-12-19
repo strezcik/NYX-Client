@@ -45,6 +45,7 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("guard", this::guard);
 		scenes.put("rest", this::rest);
 		scenes.put("hud", this::hud);
+		scenes.put("spotify", this::spotify);
 		scenes.put("fx", this::fx);
 		scenes.put("tweaks", this::tweaks);
 		scenes.put("speed", this::speed);
@@ -339,6 +340,54 @@ public final class Scenes implements FabricClientGameTest {
 		c.takeScreenshot("hud-after");
 		client(mc -> all.forEach(m -> m.setEnabled(false)));
 		check(dev.nyxclient.ui.Player.track() == null, "the Spotify helper still runs");
+	}
+
+	private static dev.nyxclient.ui.Player.Track song() {
+		return dev.nyxclient.ui.Player.track();
+	}
+
+	/** Needs Spotify with a song in it; its buttons are only tried on the silent "Nyx test" songs, never on somebody's music. */
+	private void spotify() {
+		if (ProcessHandle.allProcesses().noneMatch(p -> p.info().command().orElse("").endsWith("Spotify.exe"))) {
+			System.out.println("SCENE note: no Spotify here");
+			return;
+		}
+		client(mc -> Modules.SPOTIFY.setEnabled(true));
+		c.waitFor(mc -> song() != null, 300);
+		c.waitTicks(30);
+		shot("spotify");
+		if (song().title().startsWith("Nyx test")) {
+			int[] keys = {InputConstants.KEY_J, InputConstants.KEY_K, InputConstants.KEY_H};
+			client(mc -> {
+				for (var s : Modules.SPOTIFY.settings) {
+					if (s instanceof dev.nyxclient.module.Setting.Key k) k.set(keys[List.of("play_key", "next_key", "previous_key").indexOf(k.id)]);
+				}
+			});
+			c.getInput().pressKey(keys[0]);
+			c.waitFor(mc -> !song().playing(), 100);
+			shot("spotify-paused");
+			c.getInput().pressKey(keys[0]);
+			c.waitFor(mc -> song().playing(), 100);
+			c.getInput().pressKey(keys[1]);
+			c.waitFor(mc -> song().title().endsWith("Two"), 100);
+			c.getInput().pressKey(keys[2]);
+			c.waitFor(mc -> song().title().endsWith("One"), 100);
+			c.getInput().pressKey(o -> o.keyChat);
+			c.waitForScreen(net.minecraft.client.gui.screens.ChatScreen.class);
+			double[] at = c.computeOnClient(mc -> {
+				var m = Modules.SPOTIFY;
+				float s = m.scale.get(), k = dev.nyxclient.ui.Ui.k() * (float) mc.getWindow().getGuiScale();
+				float x = dev.nyxclient.ui.HudLayer.clamp(m.x.get() * dev.nyxclient.ui.Ui.width(), dev.nyxclient.ui.Ui.width() - m.width() * s);
+				float y = dev.nyxclient.ui.HudLayer.clamp(m.y.get() * dev.nyxclient.ui.Ui.height(), dev.nyxclient.ui.Ui.height() - m.height() * s);
+				return new double[] {(x + (m.width() - 27) * s) * k, (y + 31.5f * s) * k};
+			});
+			c.getInput().setCursorPos(at[0], at[1]);
+			c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			c.waitFor(mc -> !song().playing(), 100);
+			closeScreen();
+		}
+		client(mc -> Modules.SPOTIFY.setEnabled(false));
+		check(song() == null, "the Spotify helper still runs");
 	}
 
 	private void drop() {

@@ -26,12 +26,15 @@ public final class Spotify extends HudModule {
 	private final Setting.Toggle cover = add(new Setting.Toggle("cover", "Cover", true));
 	private final Setting.Toggle buttons = add(new Setting.Toggle("buttons", "Buttons", true));
 	private final Setting.Toggle paused = add(new Setting.Toggle("paused", "Hide while paused", false));
+	private final Setting.Key play = add(new Setting.Key("play_key", "Pause or play", 0));
+	private final Setting.Key next = add(new Setting.Key("next_key", "Next song", 0));
+	private final Setting.Key previous = add(new Setting.Key("previous_key", "Previous song", 0));
 	private byte @Nullable [] bytes;
 	private boolean picture;
 	private final Anim bar = new Anim(8f, 0f);
 
 	public Spotify() {
-		super("spotify", "Spotify", "The song that is playing; click its buttons while the chat is open. Windows only", 0.79f, 0.012f, false);
+		super("spotify", "Spotify", "The song that is playing; pause and skip by key, or click its buttons while the chat is open. Windows only", 0.79f, 0.012f, false);
 	}
 
 	@Override
@@ -102,7 +105,12 @@ public final class Spotify extends HudModule {
 		picture = false;
 		if (now == null) return;
 		try {
-			NativeImage image = NativeImage.read(now);
+			// Brought to the size it has on the screen, or it looks grainy.
+			int size = Math.max(16, Math.round(32 * scale.get() * Ui.k() * Minecraft.getInstance().getWindow().getGuiScale()));
+			NativeImage image = new NativeImage(size, size, false);
+			try (NativeImage full = NativeImage.read(now)) {
+				full.resizeSubRectTo(0, 0, full.getWidth(), full.getHeight(), image);
+			}
 			Minecraft.getInstance().getTextureManager().register(COVER, new DynamicTexture(() -> "Nyx cover", image) {
 				{
 					sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
@@ -112,6 +120,12 @@ public final class Spotify extends HudModule {
 		} catch (Exception e) {
 			// No cover then.
 		}
+	}
+
+	public void pressed(int key) {
+		if (key == play.get()) Player.send("playpause");
+		else if (key == next.get()) Player.send("next");
+		else if (key == previous.get()) Player.send("previous");
 	}
 
 	/** A click at these screen coordinates while the chat is open; true when it hit a button. */

@@ -13,7 +13,9 @@ $managerType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionM
 $mediaType = [Windows.Media.Control.GlobalSystemMediaTransportControlsSessionMediaProperties, Windows.Media.Control, ContentType = WindowsRuntime]
 $streamType = [Windows.Storage.Streams.IRandomAccessStreamWithContentType, Windows.Storage.Streams, ContentType = WindowsRuntime]
 $manager = Wait ($managerType::RequestAsync()) $managerType
-$commands = [Console]::In.ReadLineAsync()
+# [Console]::In would wait for a line even when asked not to.
+$keys = New-Object System.IO.StreamReader([Console]::OpenStandardInput())
+$commands = $keys.ReadLineAsync()
 $last = ''
 $song = ''
 $covered = ''
@@ -30,10 +32,12 @@ while ($true) {
                     'previous' { [void](Wait ($session.TrySkipPreviousAsync()) ([bool])) }
                     'playpause' { [void](Wait ($session.TryTogglePlayPauseAsync()) ([bool])) }
                 }
+                # So the answer shows right away and not a second later.
+                Start-Sleep -Milliseconds 200
             }
-            $commands = [Console]::In.ReadLineAsync()
+            $commands = $keys.ReadLineAsync()
         }
-        if (-not $session) { $line = '{}'; $song = '' }
+        if (-not $session) { $line = '{}'; $song = ''; $covered = '' }
         else {
             $media = Wait ($session.TryGetMediaPropertiesAsync()) $mediaType
             $time = $session.GetTimelineProperties()

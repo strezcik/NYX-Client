@@ -59,6 +59,7 @@ public final class Nyx implements ClientModInitializer {
 		}
 		if (Modules.QUICK_TEXTS.enabled()) Modules.QUICK_TEXTS.pressed(key);
 		if (Modules.PROFILES.enabled()) Modules.PROFILES.pressed(key);
+		if (Modules.SPOTIFY.enabled()) Modules.SPOTIFY.pressed(key);
 	}
 
 	/** F3 is held: what is pressed now belongs to one of Minecraft's F3 combinations. */
