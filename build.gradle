@@ -42,6 +42,8 @@ processResources {
 	filesMatching('fabric.mod.json') { expand about }
 }
 
+jar { from 'LICENSE' }
+
 tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
 
 java {

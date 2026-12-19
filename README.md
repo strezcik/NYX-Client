@@ -19,4 +19,8 @@ Put one of the two in your mods folder together with Fabric API.
 - `src/plus`: what Nyx+ adds
 - `src/gametest`, `src/plustest`: tests that play the game (`./gradlew runClientGameTest`)
 
-All rights reserved. The Inter and Lucide fonts keep their own licenses, which lie next to them. Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
+## License
+
+Copyright (C) 2026 strezcik. Nyx is free software under the [GNU General Public License v3.0](LICENSE): use, change and share it, as long as what you share stays open under the same license. It comes without any warranty.
+
+The Inter and Lucide fonts keep their own licenses, which lie next to them. Not an official Minecraft product, not approved by or associated with Mojang or Microsoft.
