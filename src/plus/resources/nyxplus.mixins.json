@@ -1,0 +1,41 @@
+{
+	"required": true,
+	"package": "dev.nyxclient.plus.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"BodyMixin",
+		"BoxMixin",
+		"ChamsMixin",
+		"ClickMixin",
+		"EdgeMixin",
+		"FarNamesMixin",
+		"FrameMixin",
+		"GameModeAccess",
+		"GlowMixin",
+		"HideMixin",
+		"HitMixin",
+		"KeysMixin",
+		"KnockbackMixin",
+		"LightMixin",
+		"MineMixin",
+		"MinecraftAccess",
+		"NewsMixin",
+		"NoHandMixin",
+		"ReachMixin",
+		"SelfMixin",
+		"SendMixin",
+		"SodiumFaceMixin",
+		"SodiumFluidMixin",
+		"TimerMixin",
+		"TurnMixin",
+		"ViewMixin",
+		"WalkMixin",
+		"WorldDrawMixin",
+		"XrayFaceMixin",
+		"XrayFluidMixin",
+		"XrayModelMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

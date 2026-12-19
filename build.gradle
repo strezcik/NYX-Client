@@ -1,0 +1,58 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+}
+
+// -Pplus builds Nyx+: the same client with src/plus on top.
+def plus = providers.gradleProperty('plus').present
+base.archivesName = plus ? 'NyxClientPlus' : 'NyxClient'
+if (plus) {
+	sourceSets.main.java.srcDir 'src/plus/java'
+	sourceSets.main.resources.srcDir 'src/plus/resources'
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	// -Pwith=path/to/mod.jar plays the tests together with another mod, like Sodium.
+	if (providers.gradleProperty('with').present) runtimeOnly files(providers.gradleProperty('with').get())
+}
+
+// Client tests: ./gradlew runClientGameTest (-Pscene=name for one). They play the game by themselves and save pictures
+// to build/run/clientGameTest/screenshots, without taking over the keyboard or mouse.
+fabricApi {
+	configureTests {
+		createSourceSet = true
+		modId = 'nyxclient-test'
+		enableGameTests = false
+		enableClientGameTests = true
+		eula = true
+	}
+}
+if (plus) sourceSets.gametest.java.srcDir 'src/plustest/java'
+tasks.matching { it.name == 'runClientGameTest' }.configureEach {
+	environment 'SDL_WINDOW_ACTIVATE_WHEN_SHOWN', '0'
+	environment 'NYX_SCENE', providers.gradleProperty('scene').getOrElse('')
+}
+
+processResources {
+	def version = project.version
+	def about = ['version': version, 'name': plus ? 'Nyx+' : 'Nyx', 'plusMixins': plus ? ', "nyxplus.mixins.json"' : '']
+	inputs.properties about
+	filesMatching('fabric.mod.json') { expand about }
+}
+
+tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+// The calculator's self-check; no test library needed.
+def calcCheck = tasks.register('calcCheck', JavaExec) {
+	classpath = sourceSets.test.output + sourceSets.main.output
+	mainClass = 'dev.nyxclient.CalcCheck'
+}
+tasks.named('test') { failOnNoDiscoveredTests = false }
+tasks.named('check') { dependsOn calcCheck }

@@ -1,0 +1,20 @@
+{
+	"schemaVersion": 1,
+	"id": "nyxclient",
+	"version": "${version}",
+	"name": "${name}",
+	"description": "A clean, animated visual client.",
+	"authors": ["strezcik"],
+	"license": "All-Rights-Reserved",
+	"environment": "client",
+	"entrypoints": {
+		"client": ["dev.nyxclient.Nyx"]
+	},
+	"mixins": ["nyxclient.mixins.json"${plusMixins}],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.3",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,1251 @@
+package dev.nyxclient.test;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import dev.nyxclient.module.Module;
+import dev.nyxclient.module.Modules;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.world.item.ItemStack;
+
+/** Plays each feature and checks what it did; pictures are for looking at how it looks. */
+public final class Scenes implements FabricClientGameTest {
+	ClientGameTestContext c;
+	TestSingleplayerContext world;
+
+	@Override
+	public void runTest(ClientGameTestContext context) {
+		c = context;
+		// Out of the way: nobody needs to watch a robot play.
+		client(mc -> org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition(mc.getWindow().handle(), -8000, -8000));
+		Map<String, Runnable> scenes = new LinkedHashMap<>();
+		scenes.put("lock", this::lock);
+		scenes.put("camera", this::camera);
+		scenes.put("hand", this::hand);
+		scenes.put("sort", this::sort);
+		scenes.put("hotbar", this::hotbar);
+		scenes.put("panic", this::panic);
+		scenes.put("profiles", this::profiles);
+		scenes.put("keybinds", this::keybinds);
+		scenes.put("shots", this::shots);
+		scenes.put("font", this::font);
+		scenes.put("bars", this::bars);
+		scenes.put("sky", this::sky);
+		scenes.put("wear", this::wear);
+		scenes.put("blocks", this::blocks);
+		scenes.put("spoof", this::spoof);
+		scenes.put("names", this::names);
+		scenes.put("guard", this::guard);
+		scenes.put("rest", this::rest);
+		scenes.put("hud", this::hud);
+		scenes.put("fx", this::fx);
+		scenes.put("tweaks", this::tweaks);
+		scenes.put("speed", this::speed);
+		try {
+			Class.forName("dev.nyxclient.test.PlusScenes").getDeclaredConstructor(Scenes.class, Map.class).newInstance(this, scenes);
+		} catch (ClassNotFoundException e) {
+			// Normal Nyx.
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		String only = System.getenv().getOrDefault("NYX_SCENE", "");
+		StringBuilder failed = new StringBuilder();
+		c.runOnClient(mc -> {
+			mc.options.pauseOnLostFocus = false;
+			mc.options.guiScale().set(2);
+		});
+		c.getInput().resizeWindow(1280, 720);
+		try (TestSingleplayerContext w = c.worldBuilder().create()) {
+			world = w;
+			w.getConnection().waitForChunksRender();
+			for (var e : scenes.entrySet()) {
+				if (!only.isEmpty() && !List.of(only.split(",")).contains(e.getKey())) continue;
+				try {
+					fresh();
+					e.getValue().run();
+					System.out.println("SCENE ok " + e.getKey());
+				} catch (Throwable t) {
+					failed.append(e.getKey()).append(": ").append(t.getMessage()).append("; ");
+					System.out.println("SCENE FAILED " + e.getKey());
+					t.printStackTrace(System.out);
+					c.takeScreenshot("failed-" + e.getKey());
+				}
+			}
+			closeScreen();
+		}
+		vanillaTitle();
+		if (only.isEmpty() || List.of(only.split(",")).contains("server")) {
+			try {
+				server();
+				System.out.println("SCENE ok server");
+				vanillaTitle();
+				order();
+				System.out.println("SCENE ok order");
+				vanillaTitle();
+				worlds();
+				System.out.println("SCENE ok worlds");
+			} catch (Throwable t) {
+				failed.append("server: ").append(t.getMessage());
+				System.out.println("SCENE FAILED server");
+				t.printStackTrace(System.out);
+				c.takeScreenshot("failed-server");
+			}
+			vanillaTitle();
+		}
+		if (!failed.isEmpty()) throw new AssertionError(failed.toString());
+	}
+
+	/** The test system wants vanilla's title screen between worlds, and Nyx always swaps that for its own. */
+	private void vanillaTitle() {
+		client(mc -> {
+			try {
+				for (var f : mc.gui.getClass().getDeclaredFields()) {
+					if (f.getType() != net.minecraft.client.gui.screens.Screen.class) continue;
+					f.setAccessible(true);
+					var title = new net.minecraft.client.gui.screens.TitleScreen();
+					title.init(mc.getWindow().getGuiScaledWidth(), mc.getWindow().getGuiScaledHeight());
+					f.set(mc.gui, title);
+				}
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+	}
+
+	// ---- helpers ----
+
+	void cmd(String... commands) {
+		for (String s : commands) world.getServer().runCommand("execute as @p at @s run " + s);
+		c.waitTicks(3);
+	}
+
+	void client(Consumer<Minecraft> run) {
+		c.runOnClient(run::accept);
+	}
+
+	void closeScreen() {
+		client(mc -> {
+			if (mc.player != null && mc.gui.screen() instanceof AbstractContainerScreen<?>) mc.player.closeContainer();
+			else mc.gui.setScreen(null);
+		});
+		c.waitTicks(2);
+	}
+
+	private void fresh() {
+		closeScreen();
+		cmd("gamemode survival @s", "clear @s", "kill @e[type=!player]", "fill -8 -60 -8 8 -50 8 air", "tp @s 0.5 -60 0.5 0 0", "effect clear @s");
+	}
+
+	void check(boolean ok, String what) {
+		if (!ok) throw new AssertionError(what);
+	}
+
+	String inv(int slot) {
+		return c.computeOnClient(mc -> name(mc.player.getInventory().getItem(slot)));
+	}
+
+	private static String name(ItemStack s) {
+		return s.isEmpty() ? "" : s.getItem().toString().replace("minecraft:", "") + " " + s.getCount();
+	}
+
+	/** Moves the mouse to a slot of the open screen. */
+	void hover(int menuSlot) {
+		double[] at = c.computeOnClient(mc -> {
+			var s = (AbstractContainerScreen<?>) mc.gui.screen();
+			var a = (dev.nyxclient.mixin.ContainerAccess) s;
+			var slot = s.getMenu().slots.get(menuSlot);
+			double k = mc.getWindow().getGuiScale();
+			return new double[] {(a.nyx$left() + slot.x + 8) * k, (a.nyx$top() + slot.y + 8) * k};
+		});
+		c.getInput().setCursorPos(at[0], at[1]);
+		c.waitTicks(2);
+	}
+
+	void inventory() {
+		c.getInput().pressKey(o -> o.keyInventory);
+		c.waitForScreen(InventoryScreen.class);
+	}
+
+	Module module(String id) {
+		return Modules.all().stream().filter(m -> m.id.equals(id)).findFirst().orElseThrow(() -> new AssertionError("no module " + id));
+	}
+
+	// ---- scenes ----
+
+	/** A picture without toasts and chat. */
+	void shot(String name) {
+		client(mc -> {
+			mc.gui.toastManager().clear();
+			mc.gui.hud.getChat().clearMessages(false);
+		});
+		c.waitTicks(2);
+		c.takeScreenshot(name);
+	}
+
+	private void fx() {
+		cmd("gamemode creative @s", "weather rain", "time set noon", "tp @s 0.5 -60 0.5 0 25", "setblock 3 -60 6 glowstone", "setblock -3 -60 7 lantern", "setblock -1 -60 8 sea_lantern");
+		client(mc -> Modules.PUDDLES.setEnabled(true));
+		c.waitTicks(130);
+		shot("fx-puddles");
+		cmd("tp @s 0.5 -60 0.5 0 50");
+		c.waitTicks(5);
+		shot("fx-puddles-close");
+		client(mc -> mc.options.improvedTransparency().set(true));
+		c.waitTicks(5);
+		shot("fx-puddles-improved");
+		client(mc -> mc.options.improvedTransparency().set(false));
+		client(mc -> Modules.PUDDLES.setEnabled(false));
+		cmd("weather clear", "time set midnight", "tp @s 0.5 -60 0.5 0 5");
+		c.waitTicks(130);
+		shot("fx-off");
+		client(mc -> Modules.BLOOM.setEnabled(true));
+		shot("fx-bloom");
+		client(mc -> Modules.BLOOM.setEnabled(false));
+		client(mc -> Modules.MOTES.setEnabled(true));
+		for (String kind : Modules.MOTE_KIND.options) {
+			client(mc -> Modules.MOTE_KIND.set(kind));
+			shot("fx-motes-" + kind.toLowerCase());
+		}
+		client(mc -> {
+			Modules.MOTE_KIND.set("Dust");
+			Modules.MOTES.setEnabled(false);
+			Modules.JUMPS.setEnabled(true);
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+		});
+		cmd("tp @s 0.5 -60 0.5 0 25");
+		for (String style : Modules.JUMP_STYLE.options) {
+			client(mc -> Modules.JUMP_STYLE.set(style));
+			c.waitTicks(22);
+			c.getInput().holdKeyFor(o -> o.keyJump, 2);
+			c.waitTicks(2);
+			shot("fx-jump-" + style.toLowerCase().replace(' ', '-'));
+		}
+		client(mc -> {
+			Modules.JUMP_STYLE.set("Ring");
+			Modules.JUMPS.setEnabled(false);
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+		});
+		cmd("time set noon");
+	}
+
+	private void tweaks() {
+		cmd("time set noon", "gamemode survival @s", "effect give @s resistance infinite 5 true", "tp @s 0.5 -60 0.5 180 10", "item replace entity @s hotbar.0 with netherite_sword[enchantments={sharpness:1}]",
+			"item replace entity @s armor.head with netherite_helmet[enchantments={protection:1}]", "item replace entity @s armor.chest with diamond_chestplate[trim={pattern:\"silence\",material:\"gold\"}]",
+			"item replace entity @s armor.legs with netherite_leggings[enchantments={protection:1}]", "item replace entity @s armor.feet with iron_boots");
+		client(mc -> {
+			mc.player.getInventory().setSelectedSlot(0);
+			mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT);
+		});
+		c.waitTicks(15);
+		shot("tweak-vanilla");
+		client(mc -> Modules.GLINT.setEnabled(true));
+		for (String style : Modules.GLINT_STYLE.options) {
+			client(mc -> Modules.GLINT_STYLE.set(style));
+			c.waitTicks(3);
+			shot("tweak-glint-" + style.toLowerCase());
+		}
+		client(mc -> Modules.GLINT.setEnabled(false));
+		c.waitTicks(3);
+		shot("tweak-glint-back");
+		for (float a : new float[] {50, 0}) {
+			client(mc -> Modules.CLEAR_ARMOR_OWN.set(a));
+			with(Modules.CLEAR_ARMOR, () -> {
+				c.waitTicks(2);
+				shot("tweak-armor-" + (int) a);
+			});
+		}
+		client(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+
+		// Fire and totem, as Minecraft does it and as Nyx does it.
+		cmd("tp @s 0.5 -60 0.5 0 10", "item replace entity @s weapon.offhand with totem_of_undying", "setblock 0 -60 0 fire");
+		c.waitTicks(10);
+		shot("tweak-fire");
+		with(Modules.LOW_FIRE, () -> shot("tweak-fire-low"));
+		cmd("setblock 0 -60 0 air", "effect clear @s", "gamemode survival @s");
+		for (boolean on : new boolean[] {false, true}) {
+			client(mc -> {
+				Modules.TOTEM_POP.setEnabled(on);
+				Modules.POP_COLOR.set("White");
+			});
+			cmd("item replace entity @s weapon.offhand with totem_of_undying", "damage @s 100");
+			c.waitTicks(12);
+			c.takeScreenshot("tweak-totem-" + (on ? "nyx" : "vanilla"));
+			c.waitTicks(40);
+		}
+		client(mc -> Modules.TOTEM_POP.setEnabled(false));
+		cmd("gamemode creative @s", "effect clear @s");
+
+		// Particles one by one.
+		client(mc -> Modules.PARTICLES_OFF.toggle(net.minecraft.core.particles.ParticleTypes.FLAME));
+		check(Modules.PARTICLES_OFF.get().equals("minecraft:flame"), "the particle isn't in the list");
+		with(Modules.PARTICLES, () -> {
+			client(mc -> {
+				var flame = mc.particleEngine.createParticle(net.minecraft.core.particles.ParticleTypes.FLAME, 0, -59, 2, 0, 0, 0);
+				var smoke = mc.particleEngine.createParticle(net.minecraft.core.particles.ParticleTypes.SMOKE, 0, -59, 2, 0, 0, 0);
+				if (flame != null || smoke == null) throw new AssertionError("the switch of one particle does not work");
+			});
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.PARTICLES)));
+			c.waitTicks(15);
+			c.takeScreenshot("tweak-particles");
+			closeScreen();
+		});
+		client(mc -> Modules.PARTICLES_OFF.set(""));
+
+		// A block broken here stays until the server answers, and goes then.
+		cmd("tp @s 0.5 -60 0.5 0 60", "setblock 0 -60 1 stone", "clear @s");
+		c.waitTicks(5);
+		with(Modules.NO_GHOSTS, () -> {
+			client(mc -> {
+				var at = new net.minecraft.core.BlockPos(0, -60, 1);
+				mc.gameMode.startDestroyBlock(at, net.minecraft.core.Direction.UP);
+				if (mc.level.getBlockState(at).isAir()) throw new AssertionError("the block is gone before the server said so");
+			});
+			c.waitTicks(10);
+			client(mc -> {
+				if (!mc.level.getBlockState(new net.minecraft.core.BlockPos(0, -60, 1)).isAir()) throw new AssertionError("the broken block stays");
+			});
+		});
+
+		cmd("tp @s 0.5 -60 0.5 0 20", "fill -5 -60 3 5 -60 3 short_grass", "fill -5 -60 4 5 -60 4 poppy", "fill -5 -60 6 5 -60 6 oak_log");
+		blocks("clutter-off", () -> { });
+		blocks("clutter-on", () -> Modules.CLUTTER.setEnabled(true));
+		client(mc -> Modules.CLUTTER.setEnabled(false));
+		cmd("fill -5 -60 3 5 -60 6 air");
+	}
+
+	private void hud() {
+		List<Module> all = java.util.stream.Stream.of("target", "inventory", "watermark", "address", "spotify").map(this::module).toList();
+		client(mc -> all.forEach(m -> m.setEnabled(true)));
+		cmd("item replace entity @s inventory.3 with diamond 12", "item replace entity @s inventory.11 with iron_pickaxe[damage=200]", "item replace entity @s inventory.20 with ender_pearl 16", "item replace entity @s hotbar.0 with diamond_sword",
+			"summon zombie 0.5 -60 3 {NoAI:1b,equipment:{head:{id:\"golden_helmet\"},mainhand:{id:\"iron_axe\"}}}");
+		c.waitTicks(60);
+		c.getInput().pressKey(o -> o.keyAttack);
+		c.waitTicks(20);
+		shot("hud");
+		c.getInput().pressKey(InputConstants.KEY_RCONTROL);
+		c.waitForScreen(dev.nyxclient.screen.HudEditor.class);
+		c.waitTicks(8);
+		c.takeScreenshot("hud-editor");
+		closeScreen();
+		cmd("kill @e[type=zombie]");
+		c.waitTicks(100);
+		c.takeScreenshot("hud-after");
+		client(mc -> all.forEach(m -> m.setEnabled(false)));
+		check(dev.nyxclient.ui.Player.track() == null, "the Spotify helper still runs");
+	}
+
+	private void drop() {
+		c.getInput().pressKey(o -> o.keyDrop);
+		c.waitTicks(2);
+	}
+
+	private void lock() {
+		client(mc -> {
+			Modules.ITEM_LOCK.setEnabled(true);
+			Modules.LOCKED_ITEMS.set("");
+			Modules.LOCK_DROP.set("Never");
+		});
+		cmd("item replace entity @s hotbar.0 with diamond_sword", "item replace entity @s hotbar.1 with stone 5");
+		inventory();
+		hover(36);
+		c.getInput().pressKey(InputConstants.KEY_L);
+		c.waitTicks(1);
+		check(Modules.LOCKED_ITEMS.get().equals("minecraft:diamond_sword"), "the sword should be locked, got '" + Modules.LOCKED_ITEMS.get() + "'");
+		drop();
+		drop();
+		check(inv(0).equals("diamond_sword 1"), "drop in the inventory");
+		// Moving it around is fine, throwing it out of the window is not.
+		c.getInput().pressMouse(1);
+		c.waitTicks(3);
+		check(inv(0).isEmpty(), "a locked item can be picked up");
+		c.getInput().setCursorPos(20, 20);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(3);
+		check(c.computeOnClient(mc -> mc.player.containerMenu.getCarried().is(net.minecraft.world.item.Items.DIAMOND_SWORD)), "thrown out of the window");
+		hover(36);
+		c.getInput().pressMouse(1);
+		c.waitTicks(3);
+		c.takeScreenshot("lock");
+		closeScreen();
+		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		drop();
+		drop();
+		check(inv(0).equals("diamond_sword 1"), "drop in game");
+		client(mc -> Modules.LOCK_DROP.set("Press twice"));
+		c.waitTicks(20);
+		drop();
+		c.takeScreenshot("lock-again");
+		check(inv(0).equals("diamond_sword 1"), "the first press must not drop it");
+		c.waitTicks(20);
+		drop();
+		check(inv(0).equals("diamond_sword 1"), "two slow presses must not drop it");
+		c.waitTicks(20);
+		c.getInput().holdKeyFor(o -> o.keyDrop, 10);
+		c.waitTicks(2);
+		check(inv(0).equals("diamond_sword 1"), "holding the key must not drop it");
+		c.waitTicks(20);
+		drop();
+		drop();
+		check(inv(0).isEmpty(), "two quick presses drop it");
+		client(mc -> mc.player.getInventory().setSelectedSlot(1));
+		drop();
+		check(inv(1).equals("stone 4"), "other items still drop");
+
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.ITEM_LOCK)));
+		c.waitTicks(15);
+		c.takeScreenshot("lock-menu");
+		// The search field, right of "Locked items"; the menu of Nyx+ is taller.
+		c.getInput().setCursorPos(846, Modules.PLUS ? 250 : 276);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(2);
+		c.getInput().typeChars("totem");
+		c.getInput().pressKey(InputConstants.KEY_RETURN);
+		c.waitTicks(15);
+		c.takeScreenshot("lock-search");
+		check(Modules.LOCKED_ITEMS.get().contains("totem_of_undying"), "search and Enter lock a totem, got " + Modules.LOCKED_ITEMS.get());
+		client(mc -> Modules.LOCKED_ITEMS.set(""));
+	}
+
+	private void camera() {
+		cmd("tp @s 0.5 -60 0.5 0 10");
+		client(mc -> Modules.CAMERA_TIME.set(1f));
+		String[] views = {"back", "front", "first"};
+		for (String view : views) {
+			c.getInput().pressKey(o -> o.keyTogglePerspective);
+			c.waitTicks(10);
+			c.takeScreenshot("camera-to-" + view);
+			double half = away();
+			c.waitTicks(16);
+			double end = away();
+			System.out.println("SCENE camera " + view + " halfway " + half + " then " + end);
+			check(view.equals("first") ? half > 0.5 && half < 3.8 && end < 0.01 : end > 3.5, "view " + view + " " + half + " " + end);
+			if (view.equals("back")) check(half > 0.5 && half < 3.5, "should be on its way: " + half);
+		}
+		client(mc -> Modules.FREELOOK.setEnabled(true));
+		c.getInput().holdKey(InputConstants.KEY_LALT);
+		c.waitTicks(25);
+		client(mc -> Modules.FREELOOK.yaw = 90);
+		c.waitTicks(3);
+		check(away() > 3.5, "freelook goes behind you " + away());
+		c.getInput().releaseKey(InputConstants.KEY_LALT);
+		c.waitTicks(10);
+		c.takeScreenshot("freelook-return");
+		double back = away();
+		c.waitTicks(16);
+		check(back > 0.3 && back < 3.8 && away() < 0.01, "freelook glides back " + back + " " + away());
+		client(mc -> Modules.FREELOOK.setEnabled(false));
+		client(mc -> Modules.CAMERA_TIME.set(0.4f));
+		cmd("gamemode spectator @s", "setblock ~ ~ ~3 stone", "tp @s 0.5 -60 0.5 0 30");
+		client(mc -> Modules.OUTLINE.setEnabled(true));
+		c.waitTicks(5);
+		c.takeScreenshot("spectator");
+		client(mc -> {
+			Modules.OUTLINE.setEnabled(false);
+			Modules.FULLBRIGHT.setEnabled(false);
+			Modules.FULLBRIGHT.setKey(InputConstants.KEY_B);
+		});
+		c.getInput().holdKey(InputConstants.KEY_F3);
+		c.getInput().pressKey(InputConstants.KEY_B);
+		c.waitTicks(2);
+		c.getInput().releaseKey(InputConstants.KEY_F3);
+		c.waitTicks(1);
+		check(!Modules.FULLBRIGHT.enabled(), "F3+B must not switch a module");
+		c.getInput().pressKey(InputConstants.KEY_B);
+		c.waitTicks(2);
+		check(Modules.FULLBRIGHT.enabled(), "B alone does");
+		client(mc -> {
+			Modules.FULLBRIGHT.setEnabled(false);
+			Modules.FULLBRIGHT.setKey(0);
+			mc.debugEntries.toggleStatus(net.minecraft.client.gui.components.debug.DebugScreenEntries.ENTITY_HITBOXES);
+		});
+	}
+
+	private void hand() {
+		cmd("time set midnight", "item replace entity @s hotbar.0 with diamond_sword", "item replace entity @s weapon.offhand with shield");
+		client(mc -> {
+			mc.player.getInventory().setSelectedSlot(0);
+			Modules.AURA.setEnabled(true);
+		});
+		c.waitTicks(20);
+		c.takeScreenshot("hand-aura");
+		cmd("item replace entity @s weapon.offhand with air");
+		client(mc -> mc.player.getInventory().setSelectedSlot(4));
+		c.waitTicks(20);
+		c.takeScreenshot("hand-aura-empty");
+		client(mc -> {
+			Modules.AURA.setEnabled(false);
+			mc.player.getInventory().setSelectedSlot(0);
+		});
+		cmd("item replace entity @s weapon.offhand with torch");
+		c.waitTicks(20);
+		c.takeScreenshot("hand-plain");
+		client(mc -> {
+			Modules.HAND.setEnabled(true);
+			Modules.HAND_SIZE.set(0.6f);
+			Modules.HAND_X.set(-0.15f);
+			Modules.HAND_ROLL.set(30f);
+		});
+		c.waitTicks(3);
+		c.takeScreenshot("hand-view");
+		cmd("item replace entity @s weapon.offhand with air");
+		client(mc -> mc.player.getInventory().setSelectedSlot(4));
+		c.waitTicks(20);
+		c.takeScreenshot("hand-view-empty");
+		client(mc -> {
+			Modules.HAND.setEnabled(false);
+			Modules.HAND_SIZE.set(1f);
+			Modules.HAND_X.set(0f);
+			Modules.HAND_ROLL.set(0f);
+		});
+		cmd("time set noon");
+	}
+
+	private double away() {
+		return c.computeOnClient(mc -> mc.gameRenderer.mainCamera().position().distanceTo(mc.player.getEyePosition()));
+	}
+
+	private void sort() {
+		client(mc -> Modules.SORT.setEnabled(true));
+		cmd("setblock ~ ~ ~2 chest{Items:[{Slot:3b,id:\"dirt\",count:20},{Slot:5b,id:\"stone\",count:64},{Slot:9b,id:\"dirt\",count:50},{Slot:13b,id:\"diamond_sword\",count:1},{Slot:20b,id:\"apple\",count:3},{Slot:24b,id:\"bundle\",count:1},{Slot:26b,id:\"stone\",count:10}]}",
+			"item replace entity @s inventory.1 with dirt 5", "item replace entity @s inventory.10 with apple 5", "item replace entity @s inventory.25 with dirt 9",
+			"tp @s 0.5 -60 0.5 0 45");
+		c.getInput().pressKey(o -> o.keyUse);
+		c.waitFor(mc -> mc.gui.screen() instanceof AbstractContainerScreen<?>);
+		hover(0);
+		c.takeScreenshot("sort-before");
+		c.getInput().pressKey(InputConstants.KEY_R);
+		c.waitTicks(30);
+		c.takeScreenshot("sort-after");
+		String chest = world.getServer().computeOnServer(s -> {
+			StringBuilder b = new StringBuilder();
+			var menu = s.getPlayerList().getPlayers().getFirst().containerMenu;
+			for (int i = 0; i < 27; i++) b.append(name(menu.slots.get(i).getItem())).append(',');
+			return b.toString();
+		});
+		check(chest.startsWith("stone 64,stone 10,dirt 64,dirt 6,apple 3,diamond_sword 1,,"), "chest on the server: " + chest);
+		check(chest.contains("bundle 1"), "the bundle stays: " + chest);
+		hover(30);
+		c.getInput().pressKey(InputConstants.KEY_R);
+		c.waitTicks(20);
+		check((inv(9) + inv(10)).equals("dirt 14apple 5"), "inventory: " + inv(9) + " " + inv(10));
+	}
+
+	private void hotbar() {
+		client(mc -> {
+			Modules.HOTBAR_SCROLL.setEnabled(true);
+			mc.player.getInventory().setSelectedSlot(2);
+		});
+		cmd("item replace entity @s hotbar.2 with stone", "item replace entity @s inventory.2 with dirt", "item replace entity @s inventory.11 with apple", "item replace entity @s inventory.20 with bread");
+		c.getInput().holdKey(InputConstants.KEY_X);
+		c.waitTicks(2);
+		c.getInput().scroll(1);
+		c.waitTicks(4);
+		check((inv(2) + inv(11) + inv(20) + inv(29)).equals("bread 1stone 1dirt 1apple 1"), "up: " + inv(2) + inv(11) + inv(20) + inv(29));
+		c.getInput().scroll(-1);
+		c.waitTicks(4);
+		check((inv(2) + inv(11) + inv(20) + inv(29)).equals("stone 1dirt 1apple 1bread 1"), "down: " + inv(2) + inv(11) + inv(20) + inv(29));
+		c.getInput().releaseKey(InputConstants.KEY_X);
+	}
+
+	private static String on() {
+		return String.join(",", Modules.all().stream().filter(m -> m.canToggle() && m != Modules.PANIC && m.enabled()).map(m -> m.id).toList());
+	}
+
+	private void panic() {
+		client(mc -> Modules.PANIC.setKey(InputConstants.KEY_K));
+		String before = c.computeOnClient(mc -> on());
+		c.getInput().pressKey(InputConstants.KEY_K);
+		c.waitTicks(5);
+		c.takeScreenshot("panic");
+		check(c.computeOnClient(mc -> on()).isEmpty(), "everything off, still on: " + on());
+		c.getInput().pressKey(InputConstants.KEY_K);
+		c.waitTicks(2);
+		check(before.equals(c.computeOnClient(mc -> on())), "the same modules come back");
+		client(mc -> Modules.PANIC.setKey(0));
+	}
+
+	private void profiles() {
+		client(mc -> {
+			Modules.PROFILES.setEnabled(true);
+			Modules.FULLBRIGHT.setEnabled(false);
+		});
+		c.waitTicks(2);
+		profile("2");
+		client(mc -> Modules.FULLBRIGHT.setEnabled(true));
+		profile("1");
+		check(!Modules.FULLBRIGHT.enabled(), "profile 1 had it off");
+		check(Modules.PROFILES.enabled(), "profiles itself stays on");
+		profile("2");
+		check(Modules.FULLBRIGHT.enabled(), "profile 2 had it on");
+		profile("1");
+	}
+
+	@SuppressWarnings("unchecked")
+	private void profile(String n) {
+		client(mc -> ((dev.nyxclient.module.Setting<String>) Modules.PROFILES.settings.getFirst()).set(n));
+		c.waitTicks(2);
+	}
+
+	private void keybinds() {
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui()));
+		c.waitTicks(15);
+		client(mc -> Modules.SMOOTH_F5.setKey(Modules.ZOOM.key()));
+		// "Keybinds" in the sidebar, under HUD.
+		double[] at = c.computeOnClient(mc -> {
+			float k = dev.nyxclient.ui.Ui.k() * (float) mc.getWindow().getGuiScale();
+			float wx = (dev.nyxclient.ui.Ui.width() - 560) / 2f, wy = (dev.nyxclient.ui.Ui.height() - 360) / 2f;
+			return new double[] {(wx + 50) * k, (wy + 112) * k};
+		});
+		c.getInput().setCursorPos(at[0], at[1]);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(15);
+		c.takeScreenshot("keybinds");
+		client(mc -> {
+			Modules.SMOOTH_F5.setKey(0);
+			for (Module m : Modules.all()) if (m.id.equals("module_list")) m.setEnabled(true);
+		});
+		closeScreen();
+		c.waitTicks(15);
+		c.takeScreenshot("module-list");
+	}
+
+	private void shots() {
+		client(mc -> {
+			mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxShotScreen(null));
+		});
+		c.waitTicks(40);
+		c.takeScreenshot("gallery");
+		c.getInput().setCursorPos(400, 300);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(40);
+		c.takeScreenshot("gallery-large");
+	}
+
+	private void font() {
+		cmd("time set noon", "scoreboard objectives add t dummy {text:\"JUMBO SMP\",color:yellow,bold:true}", "scoreboard objectives setdisplay sidebar t",
+			"bossbar add a {text:\"☠ Join our Discord and submit an application! (/apply)\",color:red,shadow_color:-16777216}", "bossbar set a players @s",
+			"give @s stone 48", "give @s dirt 25", "xp set @s 9 levels", "title @s actionbar {text:\"☠ ᴛʜɪs ɪs ᴀɴ ᴇxᴀᴍᴘʟᴇ ᴛᴇxᴛ\"}");
+		String[] rows = {"☠ strezcik | 45", "☠ Rank: JUMBO+", "❤ Money: 168M", "⚡ ᴋɪʟʟs: 0", "ᴊᴜᴍʙᴏsᴍᴘ.ɴᴇᴛ"};
+		for (int i = 0; i < rows.length; i++) {
+			cmd("scoreboard players set r" + i + " t " + (9 - i), "scoreboard players display name r" + i + " t {text:\"" + rows[i] + "\",color:" + (i % 2 == 0 ? "green" : "gold") + "}");
+		}
+		cmd("summon text_display ~-1.5 ~1.2 ~4 {billboard:center,shadow:1b,background:0,text:[{text:\"☠ ᴄᴏᴍᴍᴀɴᴅ: /shop\\n\",color:blue},{text:\"Browse and buy items\\nfrom our server shop\\n\",color:white},{text:\"▶ CLICK To View ◀\",color:yellow,underlined:true,bold:true}]}",
+			"summon text_display ~1.8 ~1.6 ~4 {billboard:center,see_through:1b,text:[{text:\"See-through 0123456789\\n\"},{text:\"italic\",italic:true}]}",
+			"setblock ~ ~ ~4 oak_sign[rotation=8]{front_text:{messages:[\"Sign text\",\"line 2\",\"❤ heart\",\"1234\"],has_glowing_text:1b,color:\"red\"}}");
+		client(mc -> mc.gui.hud.getChat().clearMessages(true));
+		cmd("tellraw @s {text:\"▶ discord.gg/test [Server] 12345\",color:aqua,shadow_color:-16777216}", "tellraw @s {text:\"plain line, same start?\"}");
+		c.waitTicks(20);
+		c.takeScreenshot("font");
+		c.getInput().holdKey(o -> o.keyPlayerList);
+		c.waitTicks(10);
+		c.takeScreenshot("font-tab");
+		c.getInput().releaseKey(o -> o.keyPlayerList);
+		cmd("bossbar remove a", "scoreboard objectives remove t", "kill @e[type=text_display]", "setblock ~ ~ ~4 air", "title @s subtitle {text:\"Second line, 123\",color:gray}", "title @s title {text:\"Victory\",color:gold,bold:true}", "title @s actionbar {text:\"Action bar line\"}");
+		c.waitTicks(25);
+		c.takeScreenshot("font-title");
+		cmd("title @s clear");
+	}
+
+	private void bars() {
+		cmd("gamerule natural_health_regeneration false", "gamemode survival", "effect give @s absorption 60 1");
+		c.waitTicks(10);
+		c.takeScreenshot("bars-full");
+		cmd("effect clear @s", "damage @s 9 generic");
+		c.waitTicks(4);
+		c.takeScreenshot("bars-hit");
+		cmd("effect give @s hunger 60 255");
+		c.waitTicks(60);
+		cmd("damage @s 6 generic");
+		c.waitTicks(40);
+		c.takeScreenshot("bars-low");
+		check(c.computeOnClient(mc -> mc.player.getHealth() <= 8), "health is low");
+		cmd("gamemode creative", "effect clear @s", "effect give @s instant_health 1 5");
+	}
+
+	private void sky() {
+		cmd("time set noon", "gamerule advance_time false");
+		client(mc -> {
+			mc.player.setXRot(-26);
+			mc.player.setYRot(40);
+			Modules.SKY_SPEED.set(0f);
+		});
+		for (String style : Modules.SKY_STYLE.options) {
+			client(mc -> {
+				Modules.SKY_STYLE.set(style);
+				Modules.SKY.setEnabled(true);
+			});
+			long start = System.currentTimeMillis();
+			c.waitTicks(4);
+			c.waitFor(mc -> dev.nyxclient.ui.WorldSky.settled());
+			System.out.println("SCENE sky " + style + " painted in " + (System.currentTimeMillis() - start) + " ms");
+			c.waitTicks(4);
+			c.takeScreenshot("sky-" + style.toLowerCase().replace(' ', '-'));
+		}
+		client(mc -> {
+			Modules.SKY_STYLE.set("Star river");
+			mc.player.setXRot(-35);
+			mc.player.setYRot(-60);
+		});
+		c.waitTicks(40);
+		c.takeScreenshot("sky-band");
+		client(mc -> mc.player.setYRot(30));
+		cmd("execute in minecraft:the_end run tp @s 0 80 0");
+		world.getConnection().waitForChunksRender();
+		c.waitTicks(10);
+		c.takeScreenshot("sky-end");
+		cmd("execute in minecraft:overworld run tp @s 0 -60 0");
+		client(mc -> {
+			Modules.SKY.setEnabled(false);
+		});
+	}
+
+	private void wear() {
+		cmd("time set noon", "gamerule advance_time false", "tp @s 0 -60 0 0 0");
+		String[][] looks = {{"Demon horns", "Oni mask", "Off"}, {"Devil horns", "Skull mask", "Dragon"}, {"Ram horns", "Gas mask", "Off"}, {"Spiked crown", "Respirator", "Angel"},
+			{"Halo", "Visor", "Dragon"}};
+		client(mc -> {
+			Modules.COSMETICS.setEnabled(true);
+			Modules.CAMERA_TIME.set(0.1f);
+			Modules.FREELOOK.setEnabled(true);
+			mc.player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.CAMERA_DISTANCE).setBaseValue(1.8);
+		});
+		c.getInput().holdKey(InputConstants.KEY_LALT);
+		c.waitTicks(3);
+		for (int i = 0; i < looks.length * 2; i++) {
+			int n = i / 2;
+			String look = i % 2 == 0 ? "White" : "Black";
+			client(mc -> {
+				Modules.HEAD_WEAR.set(looks[n][0]);
+				Modules.FACE_WEAR.set(looks[n][1]);
+				Modules.WING_STYLE.set(looks[n][2]);
+				Modules.WING_LOOK.set(look);
+				Modules.HEAD_LOOK.set(look);
+				Modules.FACE_LOOK.set(look);
+			});
+			float[][] from = {{180, 5}, {130, 12}, {-100, 0}, {-30, -20}, {160, -35}, {200, 50}};
+			for (int v = 0; v < from.length; v++) {
+				float yaw = from[v][0], pitch = from[v][1];
+				if (look.equals("Black") && v > 1) continue;
+				client(mc -> {
+					Modules.FREELOOK.yaw = yaw;
+					Modules.FREELOOK.pitch = pitch;
+				});
+				c.waitTicks(2);
+				c.takeScreenshot("wear-" + n + look.charAt(0) + v);
+			}
+		}
+		client(mc -> {
+			Modules.HEAD_WEAR.set("Off");
+			Modules.FACE_WEAR.set("Off");
+			Modules.WING_STYLE.set("Off");
+			Modules.FREELOOK.yaw = 20;
+			Modules.FREELOOK.pitch = 12;
+		});
+		for (String cape : List.of("Smoke", "Black sun", "Black hole", "Starfall", "Storm", "Liquid", "Contours")) {
+			client(mc -> {
+				Modules.CAPE.set(cape);
+				Modules.WING_STYLE.set(cape.equals("Storm") ? "Angel" : cape.equals("Liquid") ? "Dragon" : "Off");
+			});
+			c.waitTicks(12);
+			c.takeScreenshot("cape-" + cape.toLowerCase().replace(' ', '-') + "-a");
+			c.waitTicks(14);
+			c.takeScreenshot("cape-" + cape.toLowerCase().replace(' ', '-') + "-b");
+		}
+		// Clear parts with water behind them, and in front of them.
+		cmd("fill -30 -61 -30 30 -61 30 water", "setblock 0 -61 0 stone");
+		client(mc -> {
+			Modules.HEAD_WEAR.set("Demon horns");
+			Modules.FACE_WEAR.set("Oni mask");
+			Modules.WING_STYLE.set("Dragon");
+			Modules.CAPE.set("Off");
+			for (var look : List.of(Modules.HEAD_LOOK, Modules.FACE_LOOK, Modules.WING_LOOK)) look.set("Clear");
+			Modules.FREELOOK.yaw = 160;
+			Modules.FREELOOK.pitch = 42;
+		});
+		c.waitTicks(20);
+		c.takeScreenshot("clear-over-water");
+		cmd("setblock 0 -61 0 water", "fill -3 -63 -3 3 -62 3 water");
+		c.waitTicks(25);
+		c.takeScreenshot("clear-in-water");
+		cmd("fill -30 -61 -30 30 -61 30 grass_block", "fill -3 -63 -3 3 -62 3 dirt", "tp @s 0 -60 0 0 0");
+		c.getInput().releaseKey(InputConstants.KEY_LALT);
+		c.waitTicks(5);
+		client(mc -> {
+			Modules.FREELOOK.setEnabled(false);
+			Modules.CAMERA_TIME.set(0.4f);
+			mc.player.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.CAMERA_DISTANCE).setBaseValue(4);
+		});
+		client(mc -> {
+			Modules.COSMETICS.setEnabled(false);
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+		});
+	}
+
+	private void blocks() {
+		cmd("time set noon", "gamerule advance_time false", "tp @s 0 -60 0 0 10");
+		String[] row = {"stone", "andesite", "deepslate", "diamond_ore", "deepslate_iron_ore", "bedrock", "netherrack", "ancient_debris", "soul_sand", "end_stone", "stone_stairs", "oak_planks"};
+		for (int i = 0; i < row.length; i++) cmd("fill ~" + (6 - i) + " ~ ~7 ~" + (6 - i) + " ~2 ~7 " + row[i]);
+		cmd("fill ~3 ~3 ~7 ~-3 ~4 ~7 ancient_debris");
+		blocks("vanilla", () -> { });
+		blocks("antileak", () -> Modules.ANTI_LEAK.setEnabled(true));
+		blocks("debris", () -> Modules.DEBRIS.setEnabled(true));
+		client(mc -> Modules.ANTI_LEAK.setEnabled(false));
+		cmd("time set midnight");
+		blocks("glow", () -> { });
+		cmd("time set noon");
+		blocks("saturated", () -> Modules.SATURATION.setEnabled(true));
+		blocks("grey", () -> Modules.SATURATION_AMOUNT.set(0f));
+		client(mc -> {
+			Modules.SATURATION.setEnabled(false);
+			Modules.DEBRIS.setEnabled(false);
+		});
+		cmd("fill ~6 ~ ~7 ~-6 ~4 ~7 air");
+	}
+
+	private void blocks(String name, Runnable change) {
+		client(mc -> change.run());
+		c.waitTicks(5);
+		world.getConnection().waitForChunksRender();
+		c.waitTicks(3);
+		c.takeScreenshot("blocks-" + name);
+	}
+
+	/** What a screen recorder gets, taken by a program outside the game. */
+	private void recorded(String name) {
+		String cap = System.getenv("NYX_CAPTURE");
+		if (cap == null) return;
+		int[] at = new int[2];
+		client(mc -> {
+			org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition(mc.getWindow().handle(), 60, 60);
+			org.lwjgl.sdl.SDLVideo.SDL_SetWindowAlwaysOnTop(mc.getWindow().handle(), true);
+		});
+		c.waitTicks(10);
+		c.runOnClient(mc -> {
+			try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+				var x = stack.mallocInt(1);
+				var y = stack.mallocInt(1);
+				org.lwjgl.sdl.SDLVideo.SDL_GetWindowPosition(mc.getWindow().handle(), x, y);
+				at[0] = x.get(0);
+				at[1] = y.get(0);
+			}
+		});
+		try {
+			new ProcessBuilder("python", "-I", cap, name, "" + at[0], "" + at[1], "" + ProcessHandle.current().pid()).inheritIO().start().waitFor();
+		} catch (java.io.IOException | InterruptedException e) {
+			throw new AssertionError(e);
+		}
+		client(mc -> {
+			org.lwjgl.sdl.SDLVideo.SDL_SetWindowAlwaysOnTop(mc.getWindow().handle(), false);
+			org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition(mc.getWindow().handle(), -8000, -8000);
+		});
+	}
+
+	/** Lets captures see the private window, to check what it shows. */
+	private void uncover(boolean seen) {
+		client(mc -> {
+			try {
+				var f = dev.nyxclient.ui.StreamGuard.class.getDeclaredField("window");
+				f.setAccessible(true);
+				org.lwjgl.system.JNI.callPI(f.getLong(null), seen ? 0 : 0x11, org.lwjgl.system.windows.User32.getLibrary().getFunctionAddress("SetWindowDisplayAffinity"));
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	private void guard() {
+		cmd("time set noon", "tp @s 0.5 -60 0.5 0 5", "item replace entity @s hotbar.0 with diamond_sword");
+		List<Module> all = java.util.stream.Stream.of("watermark", "inventory", "saturation", "hand_aura", "bloom").map(this::module).toList();
+		client(mc -> {
+			all.forEach(m -> m.setEnabled(true));
+			Modules.SATURATION_AMOUNT.set(0f);
+			Modules.GLINT.setEnabled(true);
+			Modules.STREAM_GUARD.setEnabled(true);
+		});
+		c.waitTicks(10);
+		check(Modules.STREAM_GUARD.enabled(), "switched itself off");
+		check(!Modules.GLINT.enabled(), "the glint shows in both pictures");
+		recorded("world");
+		uncover(true);
+		recorded("world-yours");
+		uncover(false);
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui()));
+		c.waitTicks(10);
+		recorded("menu");
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.NyxPauseScreen()));
+		c.waitTicks(10);
+		recorded("pause");
+		client(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player)));
+		c.waitTicks(10);
+		recorded("inventory");
+		closeScreen();
+		cmd("time set midnight", "effect clear @s");
+		client(mc -> Modules.FULLBRIGHT.setEnabled(true));
+		c.waitTicks(30);
+		recorded("night");
+		client(mc -> Modules.FULLBRIGHT.setEnabled(false));
+		cmd("time set noon");
+		// Panic in the middle of it: what the guard had paused must not come back by itself.
+		client(mc -> Modules.PANIC.setEnabled(true));
+		c.waitTicks(3);
+		check(!Modules.GLINT.enabled() && !Modules.STREAM_GUARD.enabled(), "back on in spite of panic");
+		client(mc -> Modules.PANIC.setEnabled(false));
+		c.waitTicks(3);
+		check(Modules.STREAM_GUARD.enabled(), "gone after panic");
+		shot("guard-yours");
+		client(mc -> {
+			Modules.STREAM_GUARD.setEnabled(false);
+			all.forEach(m -> m.setEnabled(false));
+		});
+		c.waitTicks(5);
+		check(Modules.GLINT.enabled(), "the glint is not back");
+		client(mc -> Modules.GLINT.setEnabled(false));
+	}
+
+	private void names() {
+		String me = c.computeOnClient(mc -> mc.getUser().getName());
+		client(mc -> {
+			Modules.NAME_HIDE_AS.set("Someone " + me + "!");
+			Modules.NAME_HIDE.setEnabled(true);
+		});
+		java.util.function.UnaryOperator<String> hide = s -> c.computeOnClient(mc -> dev.nyxclient.ui.NameHide.text(s));
+		check(hide.apply(hide.apply("<" + me + "> hi")).equals("<Someone " + me + "!> hi"), "a name inside its replacement");
+		client(mc -> Modules.NAME_HIDE_AS.set("Nobody"));
+		for (String s : new String[] {me, "<" + me + "> hi", me.toLowerCase() + " and " + me, "\u00a7a" + me + "'s house"}) {
+			check(!hide.apply(s).toLowerCase().contains(me.toLowerCase()) && hide.apply(s).contains("Nobody"), "leaked in " + hide.apply(s));
+		}
+		check(c.computeOnClient(mc -> {
+			var line = new net.minecraft.client.renderer.state.gui.GuiTextRenderState(mc.font, net.minecraft.util.FormattedCharSequence.forward(me, net.minecraft.network.chat.Style.EMPTY), new org.joml.Matrix3x2f(), 0, 0, -1, 0, false, false, null);
+			var out = new StringBuilder();
+			((dev.nyxclient.mixin.TextStateAccess) (Object) line).nyx$text().accept((i, style, cp) -> {
+				out.appendCodePoint(cp);
+				return true;
+			});
+			return out.toString();
+		}).equals("Nobody"), "leaked in menu text");
+		for (String s : new String[] {me + "x", "x" + me, me + "_2", "hello", ""}) check(hide.apply(s).equals(s), "changed " + s);
+		cmd("time set noon", "tp @s 0.5 -60 0.5 0 5", "tellraw @s {text:\"" + me + " joined\",color:\"yellow\"}", "title @s title {text:\"" + me + "\"}", "scoreboard objectives add n dummy \"Kills\"", "scoreboard objectives setdisplay sidebar n", "scoreboard players set @s n 5",
+			"summon text_display 1.5 -58 5 {billboard:center,text:\"" + me + " was here\"}");
+		module("watermark").setEnabled(true);
+		c.getInput().holdKey(o -> o.keyPlayerList);
+		c.waitTicks(20);
+		c.takeScreenshot("name-hide");
+		c.getInput().releaseKey(o -> o.keyPlayerList);
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.NAME_HIDE)));
+		c.waitTicks(15);
+		c.takeScreenshot("name-hide-menu");
+		closeScreen();
+		module("watermark").setEnabled(false);
+		client(mc -> Modules.NAME_HIDE.setEnabled(false));
+		cmd("scoreboard objectives remove n", "title @s clear", "kill @e[type=text_display]");
+	}
+
+	private void spoof() {
+		cmd("time set noon", "tp @s 1234 -60 -777 0 20");
+		client(mc -> {
+			Modules.SPOOF.setEnabled(true);
+			mc.gui.hud.getChat().clearMessages(true);
+			mc.debugEntries.toggleDebugOverlay();
+		});
+		c.waitTicks(5);
+		for (String s : new String[] {"1234 -60 -777", "X: 1234 Y: -60 Z: -777", "x: 1240", "Z: -780.5", "base [1300, 64, -800]!", "XYZ: 1234.500 / -60.00000 / -776.500",
+			"Chunk: 77 -4 -49 [13 15 in r.2.-2.mca]", "Section-relative: 02 04 07"}) {
+			String out = c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s));
+			System.out.println("SCENE spoof " + s + " -> " + out);
+			check(!out.matches(".*(1234|1240|-777|-780|1300|-800|-776|r\\.2\\.-2|Chunk: 77).*"), "leaked in " + out);
+			check(!s.contains("-60") || out.contains("-60"), "Y changed in " + out);
+		}
+		for (String s : new String[] {"Kills: 45", "12:30:15", "18/12/2026", "1 64 99000", "Money: 168", "v1.2.3", "35 fps T: 120 (fifo) 60Hz", "2.3/50.0 ms, 24 tx"}) {
+			check(c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s)).equals(s), "changed " + s);
+		}
+		cmd("summon text_display ~-1.5 ~1.5 ~4 {billboard:center,text:\"home 1234 -60 -777\"}", "tellraw @s \"You are at 1234 -60 -777\"");
+		c.waitTicks(10);
+		c.takeScreenshot("spoof");
+		client(mc -> mc.debugEntries.toggleDebugOverlay());
+		var xyz = (dev.nyxclient.module.hud.Coordinates) Modules.all().stream().filter(m -> m.id.equals("coordinates")).findFirst().orElseThrow();
+		client(mc -> {
+			xyz.setEnabled(true);
+			xyz.showX.set(false);
+			xyz.showZ.set(false);
+		});
+		c.waitTicks(10);
+		c.takeScreenshot("spoof-y");
+		client(mc -> {
+			xyz.showX.set(true);
+			xyz.showZ.set(true);
+			Modules.SPOOF.setEnabled(false);
+		});
+		cmd("tp @s 0 -60 0");
+	}
+
+	private void shot(String name, int wait) {
+		c.waitTicks(wait);
+		c.takeScreenshot("rest-" + name);
+	}
+
+	private void with(Module m, Runnable run) {
+		client(mc -> m.setEnabled(true));
+		run.run();
+		client(mc -> m.setEnabled(false));
+	}
+
+	private void rest() {
+		cmd("time set noon", "tp @s 0.5 -60 0.5 0 15", "fill 0 -60 4 0 -60 4 oak_stairs", "summon cow 2.5 -60 5 {NoAI:1b}", "summon pig -2 -60 5 {NoAI:1b}");
+		with(Modules.HITBOXES, () -> with(Modules.OUTLINE, () -> shot("boxes", 10)));
+		with(Modules.CHUNKS, () -> shot("chunks", 5));
+		cmd("item replace entity @s hotbar.0 with bow", "item replace entity @s hotbar.1 with arrow 5");
+		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		with(Modules.TRAJECTORY, () -> {
+			c.getInput().holdKey(o -> o.keyUse);
+			shot("bow", 25);
+			client(mc -> mc.player.getInventory().setSelectedSlot(4));
+			c.getInput().releaseKey(o -> o.keyUse);
+		});
+		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		Module weather = Modules.all().stream().filter(m -> m.id.equals("clear_weather")).findFirst().orElseThrow();
+		var kind = (dev.nyxclient.module.Setting.Choice) weather.settings.getFirst();
+		String was = kind.get();
+		client(mc -> kind.set("Thunder"));
+		with(weather, () -> shot("thunder", 60));
+		client(mc -> kind.set(was));
+		with(Modules.SATURATION, () -> with(Modules.MOTION_BLUR, () -> {
+			client(mc -> mc.player.turn(60, 0));
+			shot("blur", 1);
+		}));
+		cmd("clear @s", "item replace entity @s armor.head with diamond_helmet", "item replace entity @s hotbar.0 with filled_map");
+		client(mc -> {
+			Modules.COSMETICS.setEnabled(true);
+			Modules.HEAD_WEAR.set("Crown");
+			Modules.WING_STYLE.set("Angel");
+		});
+		inventory();
+		hover(36);
+		shot("inventory", 10);
+		closeScreen();
+		client(mc -> mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK));
+		c.getInput().holdKey(o -> o.keyShift);
+		shot("sneak", 15);
+		c.getInput().releaseKey(o -> o.keyShift);
+		client(mc -> {
+			mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
+			Modules.COSMETICS.setEnabled(false);
+		});
+		Module sneak = Modules.all().stream().filter(m -> m.id.equals("toggle_sneak")).findFirst().orElseThrow();
+		with(sneak, () -> {
+			c.waitTicks(5);
+			check(c.computeOnClient(mc -> mc.player.isShiftKeyDown()), "toggle sneak does not sneak");
+		});
+		c.waitTicks(3);
+		check(!c.computeOnClient(mc -> mc.player.isShiftKeyDown()), "toggle sneak keeps sneaking");
+		Module look = Modules.all().stream().filter(m -> m.id.equals("freelook")).findFirst().orElseThrow();
+		float before = c.computeOnClient(mc -> mc.player.getYRot());
+		client(mc -> look.setKey(InputConstants.KEY_K));
+		with(look, () -> {
+			c.getInput().holdKey(InputConstants.KEY_K);
+			c.waitTicks(2);
+			c.getInput().moveCursor(400, 0);
+			shot("freelook", 5);
+			check(c.computeOnClient(mc -> mc.player.getYRot()) == before, "freelook turned the player");
+			c.getInput().releaseKey(InputConstants.KEY_K);
+		});
+		client(mc -> look.setKey(0));
+	}
+
+	/** Milliseconds a frame takes on the processor: the middle one of 150. */
+	private double frame() {
+		c.waitTicks(10);
+		return c.computeOnClient(mc -> {
+			long[] t = new long[150];
+			for (int i = 0; i < t.length; i++) {
+				long a = System.nanoTime();
+				mc.renderFrame(true);
+				t[i] = System.nanoTime() - a;
+			}
+			java.util.Arrays.sort(t);
+			return t[t.length / 2] / 1e6;
+		});
+	}
+
+	private void speed() {
+		boolean vsync = c.computeOnClient(mc -> mc.options.enableVsync().get());
+		client(mc -> {
+			mc.options.enableVsync().set(false);
+			mc.options.framerateLimit().set(260);
+			mc.gui.hud.getChat().clearMessages(true);
+		});
+		for (int i = 0; i < 5; i++) frame();
+		double empty = frame();
+		cmd("scoreboard objectives add t dummy {text:\"JUMBO SMP\",color:yellow}", "scoreboard objectives setdisplay sidebar t");
+		for (int i = 0; i < 12; i++) cmd("scoreboard players set r" + i + " t " + i, "scoreboard players display name r" + i + " t {text:\"☠ ʀᴏᴡ " + i + ": 12345\",color:green}");
+		for (int i = 0; i < 12; i++) cmd("tellraw @s {text:\"[Server] some longer chat line with words in it, number " + i + "\",color:aqua}");
+		for (int i = 0; i < 12; i++) cmd("summon text_display " + (i - 6) + " -58 8 {billboard:center,text:\"☠ ᴄᴏᴍᴍᴀɴᴅ: /shop\\nBrowse and buy items\\nfrom our server shop " + i + "\"}");
+		client(mc -> mc.gui.hud.getChat().clearMessages(false));
+		for (int i = 0; i < 12; i++) cmd("tellraw @s {text:\"[Server] line " + i + " ᴡɪᴛʜ words and 12345 numbers in it\",color:aqua}");
+		for (Module m : Modules.all()) if (m.category == dev.nyxclient.module.Category.HUD) client(mc -> m.setEnabled(true));
+		for (int i = 0; i < 3; i++) frame();
+		double full = frame();
+		c.takeScreenshot("speed");
+		client(mc -> Modules.INTERFACE.font.set(false));
+		double vanillaFont = frame();
+		client(mc -> Modules.INTERFACE.font.set(true));
+		System.out.printf("SCENE speed: empty %.2f ms, everything on %.2f ms, with vanilla font %.2f ms%n", empty, full, vanillaFont);
+		client(mc -> mc.options.enableVsync().set(vsync));
+		cmd("scoreboard objectives remove t");
+		check(full < 8, "a frame with everything on takes " + full + " ms");
+	}
+
+	/** Names on the list screen that is open, top to bottom. */
+	private String rows() {
+		return c.computeOnClient(mc -> {
+			try {
+				var m = dev.nyxclient.screen.menu.NyxListScreen.class.getDeclaredMethod("entries");
+				m.setAccessible(true);
+				StringBuilder b = new StringBuilder();
+				for (Object o : (List<?>) m.invoke(mc.gui.screen())) {
+					b.append(o instanceof net.minecraft.client.multiplayer.ServerData d ? d.name : ((net.minecraft.world.level.storage.LevelSummary) o).getLevelName()).append(' ');
+				}
+				return b.toString().trim();
+			} catch (ReflectiveOperationException e) {
+				throw new AssertionError(e);
+			}
+		});
+	}
+
+	/** Takes row a by its middle and lets go at row b; a picture on the way when named. */
+	private void dragRow(double x, double a, double b, String name) {
+		c.getInput().setCursorPos(x, 149 + a * 91);
+		c.waitTicks(2);
+		c.getInput().holdMouse(1);
+		for (int i = 1; i <= 10; i++) {
+			c.getInput().setCursorPos(x, 149 + (a + (b - a) * i / 10) * 91);
+			c.waitTick();
+			if (i == 6 && name != null) c.takeScreenshot("rest-" + name);
+		}
+		c.getInput().releaseMouse(1);
+		c.waitTicks(10);
+	}
+
+	private void order() {
+		client(mc -> {
+			var list = new net.minecraft.client.multiplayer.ServerList(mc);
+			list.load();
+			while (list.size() > 0) list.remove(list.get(0));
+			for (int i = 0; i < 9; i++) list.add(new net.minecraft.client.multiplayer.ServerData("ABCDEFGHI".substring(i, i + 1), "127.0.0.1:" + (i + 1), net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+			list.save();
+			mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null));
+		});
+		c.waitTicks(40);
+		check(rows().equals("A B C D E F G H I"), "start " + rows());
+		dragRow(640, 0, 2, "drag");
+		check(rows().equals("B C A D E F G H I"), "down two " + rows());
+		dragRow(216, 2, 1, null);
+		check(rows().equals("B A C D E F G H I"), "by the icon " + rows());
+		check(c.computeOnClient(mc -> mc.gui.screen() instanceof dev.nyxclient.screen.menu.NyxServerScreen), "dragging the icon joined");
+		// Two favorites: C, then D. Each goes below the favorites there already are.
+		for (int row : new int[] {2, 3}) {
+			c.getInput().setCursorPos(640, 149 + row * 91);
+			c.waitTicks(2);
+			c.getInput().pressMouse(1);
+			c.getInput().setCursorPos(640, 669);
+			c.waitTicks(2);
+			c.getInput().pressMouse(1);
+			c.waitTicks(10);
+		}
+		check(rows().equals("C D B A E F G H I"), "favorites " + rows());
+		dragRow(640, 3, 0, "drag-stopped");
+		check(rows().equals("C D A B E F G H I"), "others stay below favorites " + rows());
+		dragRow(640, 0, 4, null);
+		check(rows().equals("D C A B E F G H I"), "favorites stay above the others " + rows());
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null)));
+		c.waitTicks(20);
+		check(rows().equals("D C A B E F G H I"), "not saved " + rows());
+		// Held at the lower edge the list scrolls along.
+		c.getInput().setCursorPos(640, 149 + 2 * 91);
+		c.waitTicks(2);
+		c.getInput().holdMouse(1);
+		c.getInput().setCursorPos(640, 500);
+		c.waitTicks(2);
+		c.getInput().setCursorPos(640, 625);
+		c.waitTicks(60);
+		c.getInput().releaseMouse(1);
+		c.waitTicks(5);
+		check(rows().equals("D C B E F G H I A"), "scrolling along " + rows());
+		client(mc -> mc.gui.setScreen(null));
+	}
+
+	private void worlds() {
+		for (String name : List.of("One", "Two")) {
+			try (TestSingleplayerContext w = c.worldBuilder().adjustSettings(u -> u.setName(name)).create()) {
+				w.getConnection().waitForChunksRender();
+			}
+			vanillaTitle();
+		}
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxWorldScreen(null)));
+		c.waitTicks(40);
+		String before = rows();
+		check(before.startsWith("Two One"), "newest first " + before);
+		dragRow(640, 0, 1, "drag-world");
+		check(rows().startsWith("One Two"), "dragged " + rows());
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxWorldScreen(null)));
+		c.waitTicks(40);
+		check(rows().startsWith("One Two"), "not saved " + rows());
+		shot("worlds", 1);
+		c.getInput().setCursorPos(829, 669);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(10);
+		check(rows().startsWith("Two One"), "newest first again " + rows());
+		client(mc -> mc.gui.setScreen(null));
+	}
+
+	private void server() {
+		try (var server = c.worldBuilder().createServer(); var connection = server.connect()) {
+			connection.waitForChunksRender();
+			client(mc -> {
+				for (Module m : Modules.all()) if (List.of("ping", "server", "tps").contains(m.id)) m.setEnabled(true);
+			});
+			c.waitTicks(60);
+			c.getInput().holdKey(o -> o.keyPlayerList);
+			shot("server", 10);
+			c.getInput().releaseKey(o -> o.keyPlayerList);
+			String ip = c.computeOnClient(mc -> mc.getCurrentServer() == null ? "" : mc.getCurrentServer().ip);
+			check(!ip.isEmpty(), "no current server");
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null)));
+			c.waitTicks(10);
+			client(mc -> {
+				var list = new net.minecraft.client.multiplayer.ServerList(mc);
+				list.load();
+				while (list.size() > 0) list.remove(list.get(0));
+				list.add(new net.minecraft.client.multiplayer.ServerData("Offline server", "127.0.0.1:1", net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+				list.add(new net.minecraft.client.multiplayer.ServerData("Test server", ip, net.minecraft.client.multiplayer.ServerData.Type.OTHER), false);
+				list.save();
+				mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null));
+			});
+			shot("servers", 80);
+			for (int[] at : new int[][] {{640, 240}, {640, 669}}) {
+				c.getInput().setCursorPos(at[0], at[1]);
+				c.waitTicks(2);
+				c.getInput().pressMouse(1);
+				c.waitTicks(5);
+			}
+			shot("favorite", 15);
+			try {
+				check(java.nio.file.Files.readString(net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nyxclient/servers.json")).contains("\"favorite\":true"), "favorite not saved");
+			} catch (java.io.IOException e) {
+				throw new AssertionError(e);
+			}
+			closeScreen();
+		}
+	}
+}
