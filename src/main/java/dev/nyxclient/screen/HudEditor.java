@@ -27,7 +27,7 @@ import org.jspecify.annotations.Nullable;
  */
 public final class HudEditor extends Screen {
 	private static final float SNAP = 5, MARGIN = 4;
-	private final Anim open = new Anim(12f, 0f).to(1f);
+	private final Anim open = new Anim(12f, 0f, Anim.Kind.OPEN).to(1f);
 	private final Map<HudModule, Anim> hovers = new HashMap<>();
 	private final @Nullable Screen back;
 	private @Nullable HudModule dragging;
@@ -87,7 +87,7 @@ public final class HudEditor extends Screen {
 		HudModule over = dragging != null ? dragging : at(mx, my);
 		for (HudModule h : elements()) {
 			float[] r = rect(h);
-			float hv = hovers.computeIfAbsent(h, x -> new Anim(16f, 0f)).to(h == over ? 1f : 0f).get();
+			float hv = hovers.computeIfAbsent(h, x -> new Anim(16f, 0f, Anim.Kind.HOVER)).to(h == over ? 1f : 0f).get();
 			Glass.fill(g, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6, 8, Anim.white(t * 0.04f * hv));
 			Glass.stroke(g, r[0] - 3, r[1] - 3, r[2] + 6, r[3] + 6, 8, Anim.white(t * (0.32f + 0.5f * hv)));
 			HudLayer.place(g, h, sw, sh);

@@ -55,7 +55,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 
 	/** The open dialog, or null. */
 	private @Nullable Dialog dialog;
-	private final Anim dialogAnim = new Anim(14f, 0f);
+	private final Anim dialogAnim = new Anim(14f, 0f, Anim.Kind.OPEN);
 
 	public NyxServerScreen(Screen parent) {
 		super(Component.translatable("multiplayer.title"), parent, "Search servers");

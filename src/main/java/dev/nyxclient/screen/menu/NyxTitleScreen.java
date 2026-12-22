@@ -1,5 +1,7 @@
 package dev.nyxclient.screen.menu;
 
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.realmsclient.RealmsMainScreen;
 import dev.nyxclient.Nyx;
@@ -39,8 +41,8 @@ public final class NyxTitleScreen extends NyxMenu {
 
 	// Slide-to-quit dialog.
 	private boolean quitOpen, dragging;
-	private final Anim quitA = new Anim(14f, 0f);
-	private final Anim knobA = new Anim(16f, 0f);
+	private final Anim quitA = new Anim(14f, 0f, Anim.Kind.OPEN);
+	private final Anim knobA = new Anim(16f, 0f, Anim.Kind.HOVER);
 	private float trackX, trackY, trackW, dragFrom, dragValue;
 	private static final float TRACK_H = 40, KNOB = 32;
 
@@ -60,8 +62,8 @@ public final class NyxTitleScreen extends NyxMenu {
 	private List<Item> items() {
 		boolean online = minecraft.allowsMultiplayer();
 		return List.of(
-			new Item("Singleplayer", '', true, () -> go(() -> new NyxWorldScreen(this))),
-			new Item("Multiplayer", ICON_GLOBE, online, () -> go(() -> minecraft.options.skipMultiplayerWarning ? new NyxServerScreen(this) : new SafetyScreen(this))),
+			new Item("Singleplayer", '', true, () -> go(() -> new SelectWorldScreen(this))),
+			new Item("Multiplayer", ICON_GLOBE, online, () -> go(() -> minecraft.options.skipMultiplayerWarning ? new JoinMultiplayerScreen(this) : new SafetyScreen(this))),
 			new Item("Realms", '', online, () -> go(() -> new RealmsMainScreen(this))),
 			new Item("Options", '', true, () -> go(() -> new OptionsScreen(this, minecraft.options)))
 		);
@@ -150,7 +152,10 @@ public final class NyxTitleScreen extends NyxMenu {
 		float hv = anim("profile", hover(x, y, cw, ch) || card.open, 10f);
 		Glass.fill(g, x, y, cw, ch, ch / 2f, Anim.white(f * (0.055f + 0.06f * hv)));
 		Glass.stroke(g, x, y, cw, ch, ch / 2f, Anim.white(f * (0.15f + 0.2f * hv)));
-		hit(x, y, cw, ch, () -> card.open = true);
+		hit(x, y, cw, ch, () -> {
+			dev.nyxclient.Accounts.load();
+			card.open = true;
+		});
 		profileX = w - 32 - dev.nyxclient.ui.ProfileCard.W;
 		profileY = y + ch + 10;
 		float a = 24;

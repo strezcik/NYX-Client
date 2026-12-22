@@ -13,9 +13,9 @@ import net.minecraft.world.entity.player.Player;
 /** Health, hunger, armour and air as slim filling bars instead of rows of icons. */
 public final class NyxHud {
 	private static final char HEART = '\ue0f2', FOOD = '\ue2f6', SHIELD = '\ue158', AIR = '\ue1b0';
-	private static final Anim HP = new Anim(10f, 1f), HP_GHOST = new Anim(2.5f, 1f);
-	private static final Anim FOOD_A = new Anim(10f, 1f), SAT = new Anim(8f, 1f);
-	private static final Anim ARMOR = new Anim(10f, 1f), AIR_A = new Anim(12f, 1f), AIR_SHOW = new Anim(8f, 0f);
+	private static final Anim HP = new Anim(10f, 1f, Anim.Kind.HUD), HP_GHOST = new Anim(2.5f, 1f, Anim.Kind.HUD);
+	private static final Anim FOOD_A = new Anim(10f, 1f, Anim.Kind.HUD), SAT = new Anim(8f, 1f, Anim.Kind.HUD);
+	private static final Anim ARMOR = new Anim(10f, 1f, Anim.Kind.HUD), AIR_A = new Anim(12f, 1f, Anim.Kind.HUD), AIR_SHOW = new Anim(8f, 0f, Anim.Kind.HUD);
 
 	private static final int WHITE = 0xFFFFFF, RED = 0xFF3B3B, GOLD = 0xFFD24A, AMBER = 0xFFA63D;
 

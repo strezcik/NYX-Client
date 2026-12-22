@@ -11,7 +11,7 @@ import dev.nyxclient.ui.StreamGuard;
 public final class Zoom extends Module {
 	public final Setting.Slider strength = add(new Setting.Slider("strength", "Zoom", 4f, 1.5f, 10f, 0.5f, "x"));
 	public final Setting.Toggle scroll = add(new Setting.Toggle("scroll", "Scroll to zoom further", true));
-	private final Anim factor = new Anim(12f, 1f);
+	private final Anim factor = new Anim(12f, 1f, Anim.Kind.ZOOM);
 	private float extra = 1f;
 
 	public Zoom() {

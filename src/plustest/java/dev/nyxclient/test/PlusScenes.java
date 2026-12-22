@@ -19,6 +19,8 @@ public final class PlusScenes {
 	public PlusScenes(Scenes s, Map<String, Runnable> scenes) {
 		this.s = s;
 		scenes.put("p-combat", scene(this::combat));
+		scenes.put("p-fight", scene(this::fight));
+		scenes.put("p-bots", scene(this::bots));
 		scenes.put("p-items", scene(this::items));
 		scenes.put("p-blasts", scene(this::blasts));
 		scenes.put("p-see", scene(this::see));
@@ -233,6 +235,320 @@ public final class PlusScenes {
 			s.c.waitTicks(2);
 			s.check(mob("zombie") < 20, "hit did not count");
 		});
+	}
+
+	private void fight() {
+		s.cmd("difficulty normal", "time set midnight");
+		// Hits a crystal: gone on this side within the same tick.
+		reset();
+		s.cmd("effect give @s resistance 60 4", "summon end_crystal 0.5 -60 3.5 {ShowBottom:0b}");
+		s.c.waitTicks(5);
+		with("fast_crystals", () -> {
+			s.check((boolean) client(mc -> {
+				for (Entity e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) {
+					mc.gameMode.attack(mc.player, e);
+					return mc.level.getEntity(e.getId()) == null;
+				}
+				return false;
+			}), "crystal stayed");
+			s.c.waitTicks(30);
+			s.check(crystals() == 0, "crystal came back");
+			s.cmd("fill -8 -61 -8 8 -61 8 grass_block", "fill -8 -63 -8 8 -62 8 dirt", "summon end_crystal 0.5 -60 3.5");
+			s.c.waitTicks(5);
+			s.client(mc -> {
+				var all = new java.util.ArrayList<Entity>();
+				mc.level.entitiesForRendering().forEach(all::add);
+				all.forEach(dev.nyxclient.ui.Instant::remove);
+			});
+			s.check(crystals() == 0, "crystal not taken away");
+			until("a crystal the server kept never came back", 40, () -> crystals() == 1);
+		});
+		for (boolean ghosts : new boolean[] {false, true}) {
+			reset();
+			s.cmd("effect give @s resistance 60 4", "setblock 0 -60 3 respawn_anchor[charges=1]");
+			s.c.waitTicks(3);
+			s.client(mc -> Modules.NO_GHOSTS.setEnabled(ghosts));
+			with("fast_anchors", () -> {
+				var at = new net.minecraft.core.BlockPos(0, -60, 3);
+				s.check((boolean) client(mc -> {
+					mc.gameMode.useItemOn(mc.player, net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, at, false));
+					return mc.level.getBlockState(at).isAir();
+				}), "anchor stayed");
+				s.c.waitTicks(10);
+				s.check(server(p -> p.level().getBlockState(at).isAir()), "server kept the anchor");
+				s.check((boolean) client(mc -> mc.level.getBlockState(at).isAir()), "anchor came back");
+			});
+			s.client(mc -> Modules.NO_GHOSTS.setEnabled(false));
+			s.cmd("fill -8 -61 -8 8 -61 8 grass_block", "fill -8 -63 -8 8 -62 8 dirt");
+		}
+
+		reset();
+		zombie(3, "");
+		s.cmd("item replace entity @s hotbar.0 with iron_sword", "item replace entity @s hotbar.4 with diamond_sword");
+		with("kill_aura", () -> {
+			until("never hit", 60, () -> mob("zombie") < 20);
+			s.check(client(mc -> mc.player.getInventory().getSelectedSlot()).equals(4), "kept the worse weapon");
+			s.c.takeScreenshot("fight-ring");
+		}, "best", true);
+
+		// It was at 2.5 a moment ago and is out of reach now.
+		reset();
+		zombie(2.5, "");
+		with("backtrack", () -> {
+			s.c.waitTicks(4);
+			s.cmd("tp @e[type=zombie] 0.5 -60 5");
+			until("did not move", 20, () -> (boolean) client(mc -> {
+				for (Entity e : mc.level.entitiesForRendering()) if (e instanceof Monster) return e.getZ() > 4.2;
+				return false;
+			}));
+			s.c.takeScreenshot("fight-backtrack");
+			s.c.getInput().pressKey(o -> o.keyAttack);
+			until("old place not hit", 10, () -> mob("zombie") < 20);
+		}, "time", 500);
+
+		reset();
+		s.check((float) client(mc -> {
+			mc.player.resetAttackStrengthTicker();
+			return mc.player.getAttackStrengthScale(0);
+		}) < 1, "no cooldown to begin with");
+		with("no_cooldown", () -> s.check((float) client(mc -> {
+			mc.player.resetAttackStrengthTicker();
+			return mc.player.getAttackStrengthScale(0);
+		}) == 1, "still cools down"));
+
+		reset();
+		zombie(6, "");
+		java.util.Set<String> spots = new java.util.HashSet<>();
+		with("teleport_aura", () -> {
+			for (int i = 0; i < 40; i++) {
+				spots.add(server(p -> Math.round(p.getX()) + " " + Math.round(p.getZ())));
+				s.c.waitTick();
+			}
+			s.check(spots.size() > 5, "only at " + spots);
+			s.check(mob("zombie") < 20, "never hit");
+			s.cmd("kill @e[type=zombie]");
+			until("did not go back", 40, () -> server(p -> p.position().distanceTo(new net.minecraft.world.phys.Vec3(0.5, -60, 0.5)) < 1));
+		});
+
+		// Down onto a raised shield.
+		reset();
+		s.cmd("item replace entity @s hotbar.0 with iron_sword", "item replace entity @s hotbar.3 with iron_axe", "item replace entity @s hotbar.4 with mace",
+			"time set midnight");
+		s.client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		join();
+		// The server spares a player who has just joined.
+		s.c.waitTicks(80);
+		s.world.getServer().runOnServer(sv -> {
+			var e = sv.getPlayerList().getPlayerByName("Enemy");
+			e.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.SHIELD));
+			e.snapTo(0.5, -60, 2, 180, 0);
+			e.setYHeadRot(180);
+			e.startUsingItem(net.minecraft.world.InteractionHand.MAIN_HAND);
+		});
+		s.c.waitTicks(15);
+		with("stun_slam", () -> {
+			s.cmd("tp @s 0.5 -52 1 0 60");
+			until("shield still up or no smash", 60, () -> s.world.getServer().computeOnServer(sv -> sv.getPlayerList().getPlayerByName("Enemy").getHealth()) < 12);
+			s.check(client(mc -> mc.player.getInventory().getSelectedSlot()).equals(0), "slot not restored");
+		}, "auto", true);
+		s.world.getServer().runOnServer(sv -> sv.getPlayerList().remove(sv.getPlayerList().getPlayerByName("Enemy")));
+
+		reset();
+		s.cmd("fill -3 -61 2 4 -61 6 obsidian", "item replace entity @s hotbar.5 with end_crystal 16", "effect give @s resistance 60 4");
+		zombie(4.5, "");
+		with("crystal_aura", () -> until("no damage", 60, () -> mob("zombie") < 20), "monsters", true, "most", 20, "speed", "All at once");
+		reset();
+		s.cmd("fill -3 -61 2 4 -61 6 grass_block", "item replace entity @s hotbar.5 with respawn_anchor 4", "item replace entity @s hotbar.6 with glowstone 4", "effect give @s resistance 60 4");
+		zombie(4.5, "");
+		with("anchor_aura", () -> until("no damage", 60, () -> mob("zombie") < 20), "monsters", true, "most", 20, "speed", "All at once");
+		s.cmd("fill -8 -61 -8 8 -61 8 grass_block", "fill -8 -63 -8 8 -62 8 dirt");
+	}
+
+	/** Someone else on the server, without a game behind them. */
+	private void join() {
+		s.world.getServer().runOnServer(sv -> {
+			var profile = new com.mojang.authlib.GameProfile(java.util.UUID.nameUUIDFromBytes("Enemy".getBytes()), "Enemy");
+			var cookie = net.minecraft.server.network.CommonListenerCookie.createInitial(profile, false);
+			var enemy = new ServerPlayer(sv, sv.overworld(), profile, cookie.clientInformation());
+			var line = new net.minecraft.network.Connection(net.minecraft.network.protocol.PacketFlow.SERVERBOUND);
+			new io.netty.channel.embedded.EmbeddedChannel(line);
+			sv.getPlayerList().placeNewPlayer(line, enemy, cookie);
+			enemy.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+			enemy.snapTo(0.5, -60, 2, 180, 0);
+		});
+	}
+
+	private int crystals() {
+		return (int) client(mc -> {
+			int n = 0;
+			for (Entity e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal) n++;
+			return n;
+		});
+	}
+
+	private void bots() {
+		// Two corners, a 5 x 2 x 4 block of stone, one bedrock that has to stay.
+		reset();
+		s.cmd("fill -2 -60 4 2 -59 7 stone", "setblock 1 -60 6 bedrock", "item replace entity @s hotbar.0 with diamond_pickaxe[enchantments={efficiency:5}]", "effect give @s haste 100 2");
+		s.client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		s.c.waitTicks(5);
+		var a = new net.minecraft.core.BlockPos(-2, -60, 4);
+		var b = new net.minecraft.core.BlockPos(2, -59, 7);
+		with("area_miner", () -> {
+			for (var corner : List.of(a, b)) {
+				s.client(mc -> mc.hitResult = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(corner), net.minecraft.core.Direction.UP, corner, false));
+				s.check((boolean) client(mc -> dev.nyxclient.plus.Plus.holdClick()), "corner not taken");
+			}
+			s.c.waitTicks(15);
+			s.c.takeScreenshot("bot-miner");
+			until("not dug out: " + "see picture", 700, () -> server(p -> {
+				int n = 0;
+				for (var at : net.minecraft.core.BlockPos.betweenClosed(a, b)) if (!p.level().getBlockState(at).isAir()) n++;
+				return n == 1;
+			}));
+			until("did not stop", 60, () -> !(boolean) client(mc -> Modules.all().stream().anyMatch(m -> m.id.equals("area_miner") && m.enabled())));
+		}, "full", false);
+
+		// A small house with stairs, slabs, a door, a log on its side and a torch on the wall, in all three formats.
+		reset();
+		s.cmd("fill 2 -60 -7 6 -56 -3 air");
+		var plan = new java.util.LinkedHashMap<net.minecraft.core.BlockPos, String>();
+		for (int x = 0; x < 4; x++) for (int z = 0; z < 4; z++) for (int y = 0; y < 3; y++) if (x == 0 || x == 3 || z == 0 || z == 3) plan.put(new net.minecraft.core.BlockPos(x, y, z), "minecraft:oak_planks");
+		plan.put(new net.minecraft.core.BlockPos(1, 0, 0), "minecraft:oak_door[facing=south,half=lower,hinge=left]");
+		plan.put(new net.minecraft.core.BlockPos(1, 1, 0), "minecraft:oak_door[facing=south,half=upper,hinge=left]");
+		plan.put(new net.minecraft.core.BlockPos(0, 2, 0), "minecraft:oak_log[axis=x]");
+		plan.put(new net.minecraft.core.BlockPos(3, 2, 0), "minecraft:oak_stairs[facing=west,half=bottom]");
+		plan.put(new net.minecraft.core.BlockPos(3, 2, 3), "minecraft:stone_slab[type=bottom]");
+		plan.put(new net.minecraft.core.BlockPos(2, 1, 0), "minecraft:oak_stairs[facing=east,half=top]");
+		try {
+			var folder = dev.nyxclient.plus.Schematic.folder();
+			for (String type : List.of("litematic", "schem", "nbt")) {
+				var f = folder.resolve("nyxtest." + type);
+				net.minecraft.nbt.NbtIo.writeCompressed(file(type, plan), f);
+				var read = dev.nyxclient.plus.Schematic.load(f, net.minecraft.world.level.block.Rotation.NONE);
+				s.check(read.blocks.size() == plan.size(), type + ": " + read.blocks.size() + " of " + plan.size());
+				for (var e : plan.entrySet()) s.check(read.blocks.get(e.getKey()).equals(state(e.getValue())), type + ": " + e.getKey() + " is " + read.blocks.get(e.getKey()));
+				java.nio.file.Files.delete(f);
+			}
+			net.minecraft.nbt.NbtIo.writeCompressed(file("litematic", plan), folder.resolve("nyxtest.litematic"));
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		}
+		s.cmd("item replace entity @s hotbar.1 with oak_planks 64", "item replace entity @s inventory.3 with oak_door", "item replace entity @s inventory.4 with oak_log", "item replace entity @s inventory.5 with oak_stairs 4", "item replace entity @s inventory.6 with stone_slab");
+		s.c.waitTicks(5);
+		with("builder", () -> {
+			s.c.waitTicks(3);
+			var on = new net.minecraft.core.BlockPos(1, -61, 5);
+			s.client(mc -> mc.hitResult = new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(on), net.minecraft.core.Direction.UP, on, false));
+			s.check((boolean) client(mc -> dev.nyxclient.plus.Plus.holdClick()), "place not taken");
+			s.c.waitTicks(25);
+			s.c.takeScreenshot("bot-builder-a");
+			var o = new net.minecraft.core.BlockPos(0, -60, 4);
+			try {
+				until("not built", 700, () -> server(p -> plan.entrySet().stream().allMatch(e -> p.level().getBlockState(o.offset(e.getKey())).getBlock() == state(e.getValue()).getBlock())));
+			} finally {
+				s.c.takeScreenshot("bot-builder-b");
+				System.out.println("BOT wrong " + server(p -> {
+					var l = new java.util.ArrayList<String>();
+					plan.forEach((k, v) -> {
+						var is = p.level().getBlockState(o.offset(k));
+						if (!is.equals(state(v))) l.add(k.toShortString() + " " + v + " is " + is);
+					});
+					return l;
+				}));
+			}
+			for (String part : List.of("0,2,0", "3,2,0", "2,1,0", "1,0,0")) {
+				String[] n = part.split(",");
+				var k = new net.minecraft.core.BlockPos(Integer.parseInt(n[0]), Integer.parseInt(n[1]), Integer.parseInt(n[2]));
+				var want = state(plan.get(k));
+				for (String prop : List.of("facing", "axis", "half")) {
+					for (var q : want.getProperties()) if (q.getName().equals(prop)) s.check(server(p -> p.level().getBlockState(o.offset(k)).getValue(q).equals(want.getValue(q))), k + " has the wrong " + prop);
+				}
+			}
+		}, "each", 20);
+		try {
+			java.nio.file.Files.deleteIfExists(dev.nyxclient.plus.Schematic.folder().resolve("nyxtest.litematic"));
+		} catch (java.io.IOException e) {
+			throw new AssertionError(e);
+		}
+		reset();
+	}
+
+	private static net.minecraft.world.level.block.state.BlockState state(String text) {
+		try {
+			return net.minecraft.commands.arguments.blocks.BlockStateParser.parseForBlock(net.minecraft.core.registries.BuiltInRegistries.BLOCK, text, false).blockState();
+		} catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	/** The same blocks written the way each program does. */
+	private static net.minecraft.nbt.CompoundTag file(String type, Map<net.minecraft.core.BlockPos, String> plan) {
+		int n = 4, h = 3;
+		var states = new java.util.ArrayList<net.minecraft.world.level.block.state.BlockState>();
+		states.add(net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+		int[] at = new int[n * n * h];
+		plan.forEach((k, v) -> {
+			var st = state(v);
+			if (!states.contains(st)) states.add(st);
+			at[(k.getY() * n + k.getZ()) * n + k.getX()] = states.indexOf(st);
+		});
+		var palette = new net.minecraft.nbt.ListTag();
+		states.forEach(st -> palette.add(net.minecraft.nbt.NbtUtils.writeBlockState(st)));
+		var tag = new net.minecraft.nbt.CompoundTag();
+		if (type.equals("nbt")) {
+			var list = new net.minecraft.nbt.ListTag();
+			for (int i = 0; i < at.length; i++) {
+				var pos = new net.minecraft.nbt.ListTag();
+				for (int v : new int[] {i % n, i / (n * n), i / n % n}) pos.add(net.minecraft.nbt.IntTag.valueOf(v));
+				var b = new net.minecraft.nbt.CompoundTag();
+				b.put("pos", pos);
+				b.putInt("state", at[i]);
+				list.add(b);
+			}
+			tag.put("palette", palette);
+			tag.put("blocks", list);
+		} else if (type.equals("schem")) {
+			var in = new net.minecraft.nbt.CompoundTag();
+			var blocks = new net.minecraft.nbt.CompoundTag();
+			var names = new net.minecraft.nbt.CompoundTag();
+			for (int i = 0; i < states.size(); i++) names.putInt(net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(states.get(i)), i);
+			byte[] data = new byte[at.length];
+			for (int i = 0; i < at.length; i++) data[i] = (byte) at[i];
+			blocks.put("Palette", names);
+			blocks.putByteArray("Data", data);
+			in.putShort("Width", (short) n);
+			in.putShort("Height", (short) h);
+			in.putShort("Length", (short) n);
+			in.put("Blocks", blocks);
+			tag.put("Schematic", in);
+		} else {
+			// A region drawn from the far corner has a negative size.
+			int bits = Math.max(2, 32 - Integer.numberOfLeadingZeros(states.size() - 1));
+			long[] data = new long[(at.length * bits + 63) / 64];
+			for (int i = 0; i < at.length; i++) {
+				int bit = i * bits;
+				data[bit / 64] |= (long) at[i] << bit % 64;
+				if (bit % 64 + bits > 64) data[bit / 64 + 1] |= (long) at[i] >>> 64 - bit % 64;
+			}
+			var region = new net.minecraft.nbt.CompoundTag();
+			var pos = new net.minecraft.nbt.CompoundTag();
+			var size = new net.minecraft.nbt.CompoundTag();
+			pos.putInt("x", 3);
+			pos.putInt("y", 0);
+			pos.putInt("z", 0);
+			size.putInt("x", -n);
+			size.putInt("y", h);
+			size.putInt("z", n);
+			region.put("Position", pos);
+			region.put("Size", size);
+			region.put("BlockStatePalette", palette);
+			region.putLongArray("BlockStates", data);
+			var regions = new net.minecraft.nbt.CompoundTag();
+			regions.put("a", region);
+			tag.put("Regions", regions);
+		}
+		return tag;
 	}
 
 	private double hitOnce() {

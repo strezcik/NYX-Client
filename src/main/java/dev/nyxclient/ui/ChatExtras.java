@@ -26,7 +26,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
 import org.jspecify.annotations.Nullable;
 
-/** Better Chat: times, repeats, highlights, tabs and copying; plus the calculator and Auto GG. */
+/** Nyx Chat's times, repeats, highlights, tabs, copying and calculator; plus Auto GG. */
 public final class ChatExtras {
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 	private static final String[] TABS = {"All", "Players", "Server", "Mentions"};
@@ -153,16 +153,20 @@ public final class ChatExtras {
 		}
 	}
 
+	private static void tab(int i) {
+		tab = i;
+		var chat = Minecraft.getInstance().gui.hud.getChat();
+		chat.resetChatScroll();
+		((ChatAccess) chat).nyx$refresh();
+	}
+
 	public static boolean click(int h, double mx, double my, String typed) {
 		if (!tabs() || typed.startsWith("/")) return false;
 		float x = 2;
 		for (int i = 0; i < TABS.length; i++) {
 			float w = tabWidth(i);
 			if (Ui.inside(mx, my, x, h - 29, w, 11)) {
-				tab = i;
-				var chat = Minecraft.getInstance().gui.hud.getChat();
-				chat.resetChatScroll();
-				((ChatAccess) chat).nyx$refresh();
+				tab(i);
 				return true;
 			}
 			x += w + 3;
@@ -187,7 +191,7 @@ public final class ChatExtras {
 
 	/** "=" starts a sum or a coordinate conversion; null when it isn't one. */
 	public static @Nullable String answer(String typed) {
-		if (!Modules.CALC.enabled() || !typed.startsWith("=")) return null;
+		if (!Modules.CHAT.enabled() || !Modules.CHAT_CALC.get() || !typed.startsWith("=")) return null;
 		String q = typed.substring(1).strip();
 		var p = Minecraft.getInstance().player;
 		String[] w = q.split("[ ,]+");
@@ -227,6 +231,8 @@ public final class ChatExtras {
 	}
 
 	public static void tick() {
+		// Without tabs nothing may stay hidden.
+		if (tab != 0 && !tabs()) tab(0);
 		if (ggAt == 0 || System.currentTimeMillis() < ggAt) return;
 		ggAt = 0;
 		say(Modules.GG_TEXT.get());

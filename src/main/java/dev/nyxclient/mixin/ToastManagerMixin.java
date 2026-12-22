@@ -19,7 +19,7 @@ abstract class ToastManagerMixin {
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
 	private void nyx$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
 		nyx$was = VanillaStyle.active;
-		VanillaStyle.active = VanillaStyle.enabled();
+		VanillaStyle.active = VanillaStyle.menu(Modules.MENU_TOASTS);
 		float s = VanillaStyle.active ? Modules.INTERFACE.toasts.get() / 100f : 1f;
 		g.pose().pushMatrix();
 		g.pose().translate(g.guiWidth() - 3 * s, 3 * s).scale(s, s).translate(-g.guiWidth(), 0);

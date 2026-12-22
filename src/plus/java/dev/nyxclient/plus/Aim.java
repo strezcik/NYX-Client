@@ -30,6 +30,15 @@ public final class Aim {
 		wanted = true;
 	}
 
+	/** Where the server has you looking. */
+	static float yaw() {
+		return sentYaw;
+	}
+
+	static float pitch() {
+		return sentPitch;
+	}
+
 	/** Turns your real view. */
 	static void turn(float y, float p) {
 		LocalPlayer me = Minecraft.getInstance().player;
@@ -43,8 +52,18 @@ public final class Aim {
 		return Math.abs(Mth.wrapDegrees(r[0] - sentYaw)) < 20 && Math.abs(r[1] - sentPitch) < 20;
 	}
 
+	private static double ownY;
+	private static boolean lifted;
+
 	/** Around sending the position. */
 	public static void begin(LocalPlayer p) {
+		double lift = Plus.CRITICALS.lift();
+		if (lift > 0) {
+			lifted = true;
+			ownY = p.getY();
+			p.setPosRaw(p.getX(), ownY + lift, p.getZ());
+			p.setOnGround(false);
+		}
 		if (wanted) {
 			ownYaw = p.getYRot();
 			ownPitch = p.getXRot();
@@ -59,6 +78,11 @@ public final class Aim {
 	}
 
 	public static void end(LocalPlayer p) {
+		if (lifted) {
+			lifted = false;
+			p.setPosRaw(p.getX(), ownY, p.getZ());
+			p.setOnGround(true);
+		}
 		if (!swapped) return;
 		swapped = false;
 		p.setYRot(ownYaw);

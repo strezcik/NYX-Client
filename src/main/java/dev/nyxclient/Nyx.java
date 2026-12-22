@@ -46,8 +46,8 @@ public final class Nyx implements ClientModInitializer {
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> Text.warmUp());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
-			Config.saveIfDirty();
-			Stats.save();
+			Config.saveNow();
+			Stats.saveNow();
 		});
 	}
 
@@ -85,6 +85,9 @@ public final class Nyx implements ClientModInitializer {
 		WorldTags.tick(mc);
 		dev.nyxclient.ui.StreamGuard.tick(mc);
 		dev.nyxclient.ui.BlockSwap.tick(mc);
+		dev.nyxclient.ui.Savings.tick(mc);
+		dev.nyxclient.ui.Potato.tick(mc);
+		dev.nyxclient.ui.Instant.tick(mc);
 		dev.nyxclient.ui.CoordSpoof.tick(mc);
 		dev.nyxclient.ui.WorldFx.tick(mc);
 		dev.nyxclient.ui.Glint.tick(mc);

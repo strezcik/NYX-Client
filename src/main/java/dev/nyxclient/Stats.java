@@ -246,6 +246,16 @@ public final class Stats {
 
 	public static void save() {
 		dirty = false;
+		Saver.later(FILE, json());
+	}
+
+	/** The game is closing: there is no later. */
+	public static void saveNow() {
+		dirty = false;
+		Saver.now(FILE, json());
+	}
+
+	private static String json() {
 		JsonObject o = new JsonObject();
 		o.addProperty("ticks", totalTicks);
 		o.addProperty("launches", launches);
@@ -270,16 +280,7 @@ public final class Stats {
 		JsonArray badges = new JsonArray();
 		BADGES.forEach(badges::add);
 		o.add("badges", badges);
-		try {
-			Files.createDirectories(FILE.getParent());
-			Path tmp = FILE.resolveSibling("stats.json.tmp");
-			try (Writer out = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-				GSON.toJson(o, out);
-			}
-			Files.move(tmp, FILE, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-		} catch (Exception e) {
-			LOG.error("Couldn't save Nyx stats", e);
-		}
+		return GSON.toJson(o);
 	}
 
 	private static JsonObject obj(Map<String, Long> map) {

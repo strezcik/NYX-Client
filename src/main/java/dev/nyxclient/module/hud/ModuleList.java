@@ -28,7 +28,7 @@ public final class ModuleList extends HudModule {
 
 	private float shown(Module m) {
 		boolean on = m.category != Category.HUD && m.category != Category.INTERFACE && m.enabled() && (!keyed.get() || m.key() != 0);
-		return anims.computeIfAbsent(m, k -> new Anim(12f, 0f)).to(on ? 1f : 0f).get();
+		return anims.computeIfAbsent(m, k -> new Anim(12f, 0f, Anim.Kind.HUD)).to(on ? 1f : 0f).get();
 	}
 
 	private static float textWidth(Module m) {

@@ -1,5 +1,13 @@
 package dev.nyxclient.plus;
 
+import net.minecraft.gizmos.Gizmos;
+import net.minecraft.gizmos.GizmoStyle;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.ArrayDeque;
+import dev.nyxclient.ui.Instant;
+import dev.nyxclient.ui.Anim;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.Flag;
 import dev.nyxclient.module.Setting;
@@ -56,6 +64,18 @@ public final class Fight {
 		return s.has(DataComponents.WEAPON);
 	}
 
+	/** How ready the next hit is, whatever No Cooldown shows. */
+	static float strength() {
+		real = true;
+		try {
+			return mc().player.getAttackStrengthScale(0.5f);
+		} finally {
+			real = false;
+		}
+	}
+
+	static boolean real;
+
 	/** Ticks until the next click at this many clicks a second, never perfectly even. */
 	private static float gap(float cps) {
 		return 20f / cps * (0.75f + ThreadLocalRandom.current().nextFloat() * 0.5f);
@@ -71,8 +91,14 @@ public final class Fight {
 		final Setting.Slider cps = slider("cps", "Clicks per second otherwise", 10, 1, 20, 1, "");
 		final Setting.Toggle armed = toggle("armed", "Only with a weapon", false);
 		final Setting.Toggle walls = toggle("walls", "Through walls", false);
+		final Setting.Toggle stay = toggle("stay", "Stay on one target", true);
+		final Setting.Toggle best = toggle("best", "Take the best weapon", false);
+		final Setting.Toggle busy = toggle("busy", "Also while eating or blocking", false);
+		final Setting.Toggle blocking = toggle("blocking", "Leave raised shields alone", false);
+		final Setting.Toggle mark = toggle("mark", "Ring around the target", true);
 		final Targets targets = new Targets(this, true, true, false);
 		private float wait;
+		private @Nullable LivingEntity on;
 
 		KillAura() {
 			super("kill_aura", Category.COMBAT, "Kill Aura", "Hits everything around you by itself", false);
@@ -81,23 +107,65 @@ public final class Fight {
 		@Override
 		public void tick() {
 			wait--;
+			LivingEntity last = on;
+			on = null;
 			if (!playing()) return;
 			LocalPlayer p = mc().player;
-			if (armed.get() && !weapon(p.getMainHandItem()) || p.isUsingItem()) return;
+			if (armed.get() && !weapon(p.getMainHandItem()) || p.isUsingItem() && !busy.get()) return;
 			List<LivingEntity> near = targets.near(range.get(), walls.get(), order.get());
-			near.removeIf(e -> Math.abs(Mth.wrapDegrees(Aim.rotation(Targets.body(e))[0] - p.getYRot())) > fov.get() / 2);
+			near.removeIf(e -> Math.abs(Mth.wrapDegrees(Aim.rotation(Targets.body(e))[0] - p.getYRot())) > fov.get() / 2 || blocking.get() && e.isBlocking());
 			if (near.isEmpty()) return;
-			Vec3 at = Targets.body(near.getFirst());
+			if (stay.get() && last != null && near.remove(last)) near.addFirst(last);
+			on = near.getFirst();
+			if (best.get()) {
+				int slot = -1;
+				double most = power(p.getMainHandItem());
+				for (int i = 0; i < 9; i++) {
+					double power = power(p.getInventory().getItem(i));
+					if (power <= most) continue;
+					most = power;
+					slot = i;
+				}
+				if (slot >= 0) p.getInventory().setSelectedSlot(slot);
+			}
+			Vec3 at = BACKTRACK.body(on);
 			if (aim.get().equals("Silent")) Aim.at(at);
 			else if (aim.get().equals("Visible")) {
 				float[] r = Aim.rotation(at);
 				Aim.turn(r[0], r[1]);
 			}
 			if (!aim.get().equals("None") && !Aim.arrived(at)) return;
-			if (full.get() ? p.getAttackStrengthScale(0.5f) < 1 : wait > 0) return;
+			if (full.get() ? strength() < 1 : wait > 0) return;
 			wait = Math.max(wait, -1) + gap(cps.get());
-			if (mode.get().equals("One target")) Hands.hit(near.getFirst());
+			if (mode.get().equals("One target")) Hands.hit(on);
 			else near.forEach(Hands::hit);
+		}
+
+		/** Damage a second at full strength, roughly; sharper is better. */
+		private static double power(ItemStack s) {
+			double[] v = {1, 4};
+			s.forEachModifier(EquipmentSlot.MAINHAND, (attribute, modifier) -> {
+				if (attribute.is(Attributes.ATTACK_DAMAGE)) v[0] += modifier.amount();
+				else if (attribute.is(Attributes.ATTACK_SPEED)) v[1] += modifier.amount();
+			});
+			for (var e : s.getEnchantments().entrySet()) if (e.getKey().is(Enchantments.SHARPNESS)) v[0] += 0.5 + e.getIntValue() * 0.5;
+			return v[0] * Math.min(v[1], 2);
+		}
+
+		/** A thin ring that glides up and down around whoever is next. */
+		void draw(float partial) {
+			LivingEntity e = on;
+			if (!enabled() || !mark.get() || e == null || !e.isAlive()) return;
+			double wave = (1 - Math.cos(System.nanoTime() / 1e9 * 2.6)) / 2;
+			Vec3 c = e.getPosition(partial).add(0, e.getBbHeight() * wave, 0);
+			double r = e.getBbWidth() * 0.9;
+			Vec3 from = c.add(r, 0, 0);
+			for (int i = 1; i <= 40; i++) {
+				double a = i * Math.PI / 20;
+				Vec3 to = c.add(Math.cos(a) * r, 0, Math.sin(a) * r);
+				Gizmos.line(from, to, Anim.white(0.9f), 2.5f).setAlwaysOnTop();
+				from = to;
+			}
 		}
 	}
 
@@ -119,7 +187,7 @@ public final class Fight {
 				seen = 0;
 				return;
 			}
-			if (++seen <= delay.get() || full.get() && mc().player.getAttackStrengthScale(0.5f) < 1) return;
+			if (++seen <= delay.get() || full.get() && strength() < 1) return;
 			Plus.access().nyx$attack();
 			seen = 0;
 		}
@@ -186,14 +254,17 @@ public final class Fight {
 		}
 	}
 
-	/** The server takes one position a tick, so there is no faking a fall: it hops, and the hit lands on the way down. */
+	/** The server takes one position a tick, so a fall takes a moment: every hit waits for it and lands on the way down. */
 	static final class Criticals extends Flag {
-		final Setting.Choice mode = choice("mode", "Mode", "Small hop", "Full jump", "Only while falling");
+		final Setting.Choice mode = choice("mode", "Mode", "Unseen hop", "Small hop", "Full jump", "Only while falling");
+		final Setting.Toggle ready = toggle("ready", "Wait for full strength: weak hits are never critical", true);
+		/** Unseen hop: 1 and 2 are the positions the server gets, 3 is ready to hit. */
+		private int hop;
 		private @Nullable Entity held;
 		private int age;
 
 		Criticals() {
-			super("criticals", Category.COMBAT, "Criticals", "Hops and hits on the way down, so hits are critical", false);
+			super("criticals", Category.COMBAT, "Criticals", "Every hit lands while the server sees you falling", false);
 		}
 
 		/** True when this hit should wait for the fall. */
@@ -210,24 +281,43 @@ public final class Fight {
 				}
 				return false;
 			}
-			if (p.onGround() && held == null) {
+			if (p.onGround() && held == null && !unseen()) {
 				if (mode.get().equals("Full jump")) p.jumpFromGround();
 				else p.setDeltaMovement(p.getDeltaMovement().x, 0.25, p.getDeltaMovement().z);
 			}
-			if (held == null) age = 0;
+			if (held == null) age = hop = 0;
 			held = target;
 			return true;
+		}
+
+		private boolean unseen() {
+			return mode.get().equals("Unseen hop");
+		}
+
+		/** How far above the ground the next position the server gets is; 0 leaves it alone. */
+		double lift() {
+			if (held == null || !unseen() || !mc().player.onGround() || ready.get() && strength() < 0.8f && hop == 0) return 0;
+			hop++;
+			return hop == 1 ? 0.11 : 0.04;
 		}
 
 		@Override
 		public void tick() {
 			if (held == null) return;
 			LocalPlayer p = mc().player;
-			if (p == null || !held.isAlive() || ++age > 20 || age > 2 && p.onGround()) held = null;
+			if (p == null || !held.isAlive() || ++age > 30 || !unseen() && age > 2 && p.onGround()) held = null;
+			else if (unseen() && p.onGround()) {
+				if (hop < 2 || ready.get() && strength() <= 0.9f) return;
+				Entity target = held;
+				held = null;
+				if (p.isSprinting()) p.setSprinting(false);
+				p.connection.send(new ServerboundPlayerCommandPacket(p, ServerboundPlayerCommandPacket.Action.STOP_SPRINTING));
+				if (BACKTRACK.distance(target) <= p.entityInteractionRange()) Hands.strike(target);
+			}
 			else if (!p.onGround() && p.fallDistance > 0) {
 				Entity target = held;
 				held = null;
-				if (Targets.distance(target) <= p.entityInteractionRange()) Hands.hit(target);
+				if (BACKTRACK.distance(target) <= p.entityInteractionRange()) Hands.strike(target);
 			}
 		}
 	}
@@ -272,6 +362,197 @@ public final class Fight {
 			own = -1;
 		}
 	}
+
+	/** The server lets a hit through when the enemy was in reach a moment ago; so do you. */
+	static final class Backtrack extends Flag {
+		private record Past(long at, AABB box) {
+		}
+
+		final Setting.Slider time = slider("time", "How far back", 200, 50, 500, 25, " ms");
+		final Setting.Toggle show = toggle("show", "Show where they were", true);
+		final Targets targets = new Targets(this, true, true, false);
+		private final Map<Integer, ArrayDeque<Past>> past = new HashMap<>();
+
+		Backtrack() {
+			super("backtrack", Category.COMBAT, "Backtrack", "Hits enemies where they were a moment ago", false);
+		}
+
+		@Override
+		public void tick() {
+			if (mc().level == null) {
+				past.clear();
+				return;
+			}
+			long now = System.currentTimeMillis();
+			past.keySet().removeIf(id -> mc().level.getEntity(id) == null);
+			for (Entity e : mc().level.entitiesForRendering()) {
+				if (!targets.is(e) || Targets.distance(e) > 8) {
+					past.remove(e.getId());
+					continue;
+				}
+				var l = past.computeIfAbsent(e.getId(), id -> new ArrayDeque<>());
+				l.addLast(new Past(now, e.getBoundingBox()));
+				while (now - l.getFirst().at > time.get()) l.removeFirst();
+			}
+		}
+
+		/** The nearest place it was in; past six blocks from where it is now the server says no. */
+		private AABB box(Entity e) {
+			AABB best = e.getBoundingBox();
+			var l = enabled() ? past.get(e.getId()) : null;
+			if (l == null || Targets.distance(e) > 5.9) return best;
+			Vec3 eye = mc().player.getEyePosition();
+			for (Past p : l) if (p.box.distanceToSqr(eye) < best.distanceToSqr(eye)) best = p.box;
+			return best;
+		}
+
+		double distance(Entity e) {
+			return Math.sqrt(box(e).distanceToSqr(mc().player.getEyePosition()));
+		}
+
+		Vec3 body(Entity e) {
+			return Targets.body(box(e));
+		}
+
+		/** Your own click next to them: looks for one that was under your crosshair. */
+		void click() {
+			LocalPlayer p = mc().player;
+			if (!enabled() || p == null || mc().hitResult == null || mc().hitResult.getType() == HitResult.Type.ENTITY) return;
+			Vec3 eye = p.getEyePosition(), to = eye.add(p.getLookAngle().scale(Math.min(p.entityInteractionRange(), mc().hitResult.getLocation().distanceTo(eye) + 0.01)));
+			for (var l : past.entrySet()) {
+				Entity e = mc().level.getEntity(l.getKey());
+				if (e == null || Targets.distance(e) > 5.9) continue;
+				for (Past at : l.getValue()) {
+					var hit = at.box.clip(eye, to);
+					if (hit.isEmpty() && !at.box.contains(eye)) continue;
+					mc().hitResult = new EntityHitResult(e, hit.orElse(eye));
+					return;
+				}
+			}
+		}
+
+		void draw() {
+			if (!enabled() || !show.get()) return;
+			for (var l : past.values()) {
+				if (l.isEmpty() || l.getFirst().box.getCenter().distanceToSqr(l.getLast().box.getCenter()) < 0.01) continue;
+				Gizmos.cuboid(l.getFirst().box, GizmoStyle.strokeAndFill(Anim.white(0.7f), 1.5f, Anim.white(0.08f)));
+			}
+		}
+	}
+
+	/** Falling onto a raised shield: the axe takes it down, the mace lands in the same moment. */
+	static final class StunSlam extends Flag {
+		final Setting.Slider fall = slider("fall", "After falling", 2, 1.5f, 10, 0.5f, " blocks");
+		final Setting.Toggle auto = toggle("auto", "Hit by itself", false);
+		final Setting.Toggle always = toggle("always", "Mace also without a shield", true);
+		final Targets targets = new Targets(this, true, false, false);
+		private boolean busy;
+		private int own = -1;
+
+		StunSlam() {
+			super("stun_slam", Category.COMBAT, "Stun Slam", "Breaks a shield with your axe and smashes with your mace at once", false);
+		}
+
+		private boolean falling() {
+			LocalPlayer p = mc().player;
+			return p.fallDistance >= fall.get() && !p.onGround() && !p.isFallFlying();
+		}
+
+		/** True when it took over this hit. */
+		boolean before(Entity target) {
+			if (busy || !enabled() || !(target instanceof LivingEntity l) || !falling()) return busy;
+			int mace = Hands.hotbar(Items.MACE), axe = Hands.hotbar(s -> s.is(ItemTags.AXES));
+			if (mace < 0 || l.isBlocking() && axe < 0 || !l.isBlocking() && !always.get()) return false;
+			var inv = mc().player.getInventory();
+			own = inv.getSelectedSlot();
+			if (l.isBlocking()) {
+				busy = true;
+				inv.setSelectedSlot(axe);
+				mc().gameMode.attack(mc().player, target);
+				busy = false;
+			}
+			inv.setSelectedSlot(mace);
+			return true;
+		}
+
+		void after() {
+			if (busy || own < 0) return;
+			mc().player.getInventory().setSelectedSlot(own);
+			own = -1;
+		}
+
+		@Override
+		public void tick() {
+			if (!auto.get() || !playing() || !falling()) return;
+			LivingEntity e = targets.best(mc().player.entityInteractionRange(), false, "Closest");
+			if (e == null) return;
+			Aim.at(Targets.body(e));
+			Hands.strike(e);
+		}
+	}
+
+	/** One jump a tick is all the server takes, and none further than ten blocks. */
+	static final class TeleportAura extends Flag {
+		final Setting.Slider range = slider("range", "Enemies within", 12, 3, 40, 1, " blocks");
+		final Setting.Slider far = slider("far", "Distance to them", 2.5f, 1, 4, 0.25f, " blocks");
+		final Setting.Slider rate = slider("rate", "Jumps per second", 10, 1, 20, 1, "");
+		final Setting.Toggle full = toggle("full", "Wait for full strength", true);
+		final Setting.Toggle back = toggle("back", "Go back afterwards", true);
+		final Targets targets = new Targets(this, true, true, false);
+		private @Nullable Vec3 start;
+		private float wait;
+
+		TeleportAura() {
+			super("teleport_aura", Category.COMBAT, "Teleport Aura", "Jumps around enemies many times a second and hits them", false);
+		}
+
+		@Override
+		protected void onDisable() {
+			start = null;
+		}
+
+		private boolean go(Vec3 to) {
+			LocalPlayer p = mc().player;
+			Vec3 way = to.subtract(p.position());
+			// The server walks the whole way and sends you back when something is in it.
+			if (way.length() > 9 || !mc().level.noCollision(p, p.getBoundingBox().expandTowards(way).deflate(0.01))) return false;
+			p.setPos(to);
+			p.setDeltaMovement(0, Math.min(0, p.getDeltaMovement().y), 0);
+			return true;
+		}
+
+		@Override
+		public void tick() {
+			wait--;
+			if (!playing() || mc().player.isPassenger()) return;
+			LocalPlayer p = mc().player;
+			LivingEntity e = targets.best(range.get(), true, "Closest");
+			if (e == null) {
+				if (start == null || !back.get()) {
+					start = null;
+					return;
+				}
+				Vec3 way = start.subtract(p.position());
+				if (way.length() < 0.5 || !go(way.length() > 8 ? p.position().add(way.normalize().scale(8)) : start)) start = null;
+				return;
+			}
+			if (start == null) start = p.position();
+			if (Targets.distance(e) <= p.entityInteractionRange() && (!full.get() || strength() >= 1)) {
+				Aim.at(Targets.body(e));
+				Hands.hit(e);
+			}
+			if (wait > 0) return;
+			wait = Math.max(wait, -1) + 20 / rate.get();
+			for (int i = 0; i < 16; i++) {
+				double a = ThreadLocalRandom.current().nextDouble(Math.PI * 2);
+				Vec3 to = e.position().add(Math.cos(a) * far.get(), 0, Math.sin(a) * far.get());
+				Vec3 way = to.subtract(p.position());
+				if (go(way.length() > 9 ? p.position().add(way.normalize().scale(8)) : to)) return;
+			}
+		}
+	}
+
+	static final Backtrack BACKTRACK = new Backtrack();
 
 	static final class AutoTotem extends Flag {
 		final Setting.Slider below = slider("below", "Below this health", 20, 1, 20, 1, " hp");
@@ -452,6 +733,7 @@ public final class Fight {
 		final Setting.Slider range = slider("range", "Reach", 4.5f, 1, 6, 0.1f, " blocks");
 		final Setting.Slider far = slider("far", "Enemies within", 10, 3, 15, 1, " blocks");
 		final Setting.Slider delay = slider("delay", "Delay", 2, 0, 20, 1, " ticks");
+		final Setting.Choice speed = choice("speed", "Speed", "Step by step", "All at once");
 		final Setting.Slider least = slider("least", "Least damage to them", 5, 0, 20, 1, " hp");
 		final Setting.Slider most = slider("most", "Most damage to you", 8, 0, 20, 1, " hp");
 		final Targets targets = new Targets(this, true, false, false);
@@ -468,17 +750,22 @@ public final class Fight {
 
 		@Override
 		public void tick() {
-			if (wait-- > 0 || !playing()) return;
+			boolean fast = speed.get().equals("All at once");
+			if (wait-- > 0 && !fast || !playing()) return;
 			LivingEntity enemy = targets.best(far.get(), true, "Closest");
 			if (enemy == null) return;
 			Vec3 eye = mc().player.getEyePosition();
 			if (explode.get()) {
-				for (Entity e : mc().level.entitiesForRendering()) {
+				List<Entity> all = new ArrayList<>();
+				mc().level.entitiesForRendering().forEach(all::add);
+				for (Entity e : all) {
 					if (!(e instanceof EndCrystal) || !e.isAlive() || Targets.distance(e) > range.get() || !fine(e.position(), enemy)) continue;
 					Aim.at(Targets.body(e));
 					Hands.hit(e);
 					wait = Math.round(delay.get());
-					return;
+					if (!fast) return;
+					// Makes room for the next one in the same moment.
+					Instant.remove(e);
 				}
 			}
 			int slot = place.get() ? Hands.hotbar(Items.END_CRYSTAL) : -1;
@@ -507,6 +794,7 @@ public final class Fight {
 	static final class AnchorAura extends Flag {
 		final Setting.Slider range = slider("range", "Reach", 4.5f, 1, 6, 0.1f, " blocks");
 		final Setting.Slider delay = slider("delay", "Delay", 3, 0, 20, 1, " ticks");
+		final Setting.Choice speed = choice("speed", "Speed", "Step by step", "All at once");
 		final Setting.Slider least = slider("least", "Least damage to them", 5, 0, 20, 1, " hp");
 		final Setting.Slider most = slider("most", "Most damage to you", 8, 0, 20, 1, " hp");
 		final Targets targets = new Targets(this, true, false, false);
@@ -518,10 +806,16 @@ public final class Fight {
 
 		@Override
 		public void tick() {
+			boolean fast = speed.get().equals("All at once");
 			// In the Nether anchors only set your spawn.
-			if (wait-- > 0 || !playing() || mc().level.dimension() == Level.NETHER) return;
+			if (wait-- > 0 && !fast || !playing() || mc().level.dimension() == Level.NETHER) return;
 			LivingEntity enemy = targets.best(range.get() + 3, true, "Closest");
-			if (enemy == null) return;
+			// Placing, charging and blowing up are three steps.
+			for (int i = 0; enemy != null && i < (fast ? 3 : 1); i++) if (!step(enemy)) return;
+		}
+
+		/** True when there is something left to do with this anchor. */
+		private boolean step(LivingEntity enemy) {
 			int glow = Hands.hotbar(Items.GLOWSTONE), anchor = Hands.hotbar(Items.RESPAWN_ANCHOR);
 			Vec3 eye = mc().player.getEyePosition();
 			BlockPos best = null;
@@ -539,17 +833,18 @@ public final class Fight {
 				top = d;
 				best = b.immutable();
 			}
-			if (best == null) return;
+			if (best == null) return false;
 			wait = Math.round(delay.get());
 			BlockPos at = best;
 			Vec3 hit = Vec3.atCenterOf(at).add(0, 0.5, 0);
 			Aim.at(hit);
 			if (!there) {
-				Hands.place(at, anchor, range.get() + 1, true);
-				return;
+				return Hands.place(at, anchor, range.get() + 1, true);
 			}
-			int slot = mc().level.getBlockState(at).getValue(RespawnAnchorBlock.CHARGE) == 0 ? glow : Hands.hotbar(s -> !s.is(Items.GLOWSTONE));
+			boolean empty = mc().level.getBlockState(at).getValue(RespawnAnchorBlock.CHARGE) == 0;
+			int slot = empty ? glow : Hands.hotbar(s -> !s.is(Items.GLOWSTONE));
 			if (slot >= 0) Hands.with(slot, () -> Hands.use(hit, at, Direction.UP));
+			return slot >= 0 && empty;
 		}
 	}
 

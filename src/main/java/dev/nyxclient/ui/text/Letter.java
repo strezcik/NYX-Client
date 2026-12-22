@@ -26,9 +26,12 @@ public record Letter(Face face, int codepoint, GlyphInfo info) implements BakedG
 	private static final float SPACE = 4;
 	private static final Long2ObjectOpenHashMap<Letter> CACHE = new Long2ObjectOpenHashMap<>();
 
+	/** Whose letters the line of GUI text being laid out gets; null for text in the world. */
+	public static @org.jspecify.annotations.Nullable Boolean plain;
+
 	/** Font's lookup for one character; hands back vanilla's when Inter can't draw it. */
 	public static BakedGlyph swap(int cp, Style style, BakedGlyph vanilla) {
-		if (cp <= 32 || style.isObfuscated() || !Modules.INTERFACE.font.get() || !VanillaStyle.enabled()
+		if (cp <= 32 || style.isObfuscated() || (plain != null ? plain : !VanillaStyle.on(Modules.FONT, Modules.FONT_WORLD))
 			|| !FontDescription.DEFAULT.equals(style.getFont()) || !Face.MEDIUM.has(cp)) return vanilla;
 		long key = (long) cp << 1 | (style.isBold() ? 1 : 0);
 		Letter l = CACHE.get(key);

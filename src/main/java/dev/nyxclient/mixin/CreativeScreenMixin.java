@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.SlotTools;
 import dev.nyxclient.ui.VanillaStyle;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
@@ -45,7 +46,7 @@ abstract class CreativeScreenMixin {
 	@Inject(method = "mouseScrolled", at = @At("RETURN"))
 	private void nyx$after(double x, double y, double sx, double sy, CallbackInfoReturnable<Boolean> cir) {
 		int moved = nyx$rowNow() - nyx$row;
-		if (moved != 0 && VanillaStyle.enabled()) {
+		if (moved != 0 && VanillaStyle.inventory() && Modules.INV_SCROLL.index() < 2) {
 			VanillaStyle.CREATIVE_Y.snap(Math.clamp(VanillaStyle.CREATIVE_Y.get() + moved * 18f, -90f, 90f)).to(0f);
 		}
 	}

@@ -19,8 +19,8 @@ public final class TextInput {
 	private final EditBox box;
 	private final String placeholder;
 	private final char icon;
-	private final Anim focusAnim = new Anim(16f, 0f);
-	private final Anim caretX = new Anim(30f, 0f);
+	private final Anim focusAnim = new Anim(16f, 0f, Anim.Kind.HOVER);
+	private final Anim caretX = new Anim(30f, 0f, Anim.Kind.HOVER);
 	private boolean focused;
 	private long lastEdit;
 

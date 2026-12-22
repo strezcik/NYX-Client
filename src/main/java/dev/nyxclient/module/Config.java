@@ -1,5 +1,7 @@
 package dev.nyxclient.module;
 
+import java.util.List;
+import dev.nyxclient.Saver;
 import dev.nyxclient.ui.StreamGuard;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
@@ -42,7 +44,7 @@ public final class Config {
 
 	/** Keeps the current setup under the old profile and brings up the new one; a new profile starts as a copy. */
 	public static void switchProfile(String from, String to) {
-		if (write(profile(from))) read(profile(to), true);
+		if (Saver.now(profile(from), json())) read(profile(to), true);
 		dirty = true;
 	}
 
@@ -67,6 +69,7 @@ public final class Config {
 			return;
 		}
 		JsonObject modules = root.has("modules") && root.get("modules").isJsonObject() ? root.getAsJsonObject("modules") : new JsonObject();
+		if (!root.has("version") || root.get("version").getAsInt() < 2) moved(modules);
 		if (live) StreamGuard.forget();
 		for (Module m : Modules.all()) {
 			if (live && shared(m) || !modules.has(m.id) || !modules.get(m.id).isJsonObject()) continue;
@@ -86,12 +89,62 @@ public final class Config {
 		}
 	}
 
-	public static void saveIfDirty() {
-		if (!dirty) return;
-		dirty = !write(FILE);
+	/** Version 2 split settings off into modules of their own; what somebody chose goes with them. */
+	private static void moved(JsonObject modules) {
+		JsonObject look = settings(modules, "interface");
+		if (off(look, "title_screen")) {
+			for (String id : List.of("menus", "inventory_look", "hotbar_look", "nyx_font")) child(modules, id).addProperty("enabled", false);
+			settings(modules, "better_chat").addProperty("look", false);
+			settings(modules, "better_chat").addProperty("font", false);
+		}
+		if (off(look, "pause_menu")) settings(modules, "menus").addProperty("pause", false);
+		if (off(look, "font")) {
+			settings(modules, "nyx_font").addProperty("hud", false);
+			settings(modules, "nyx_font").addProperty("world", false);
+		}
+		for (String id : List.of("speed", "settle")) if (look.has(id)) settings(modules, "animations").add(id, look.get(id));
+		if (off(child(modules, "calculator"), "enabled")) settings(modules, "better_chat").addProperty("calculator", false);
+		JsonElement low = settings(modules, "hand").get("shield");
+		if (low != null && child(modules, "hand").has("enabled")) {
+			for (String id : List.of("low_totem", "low_shield")) {
+				child(modules, id).add("enabled", child(modules, "hand").get("enabled"));
+				settings(modules, id).addProperty("lower", low.getAsFloat() * 200);
+			}
+			settings(modules, "low_shield").addProperty("blocking", low.getAsFloat() * 200);
+		}
+		JsonElement size = settings(modules, "totem_pop").get("size");
+		if (size != null && child(modules, "totem_pop").has("enabled")) {
+			child(modules, "low_totem_pop").add("enabled", child(modules, "totem_pop").get("enabled"));
+			settings(modules, "low_totem_pop").add("size", size);
+			settings(modules, "low_totem_pop").addProperty("lower", 0);
+		}
 	}
 
-	private static boolean write(Path file) {
+	private static boolean off(JsonObject o, String id) {
+		return o.has(id) && !o.get(id).getAsBoolean();
+	}
+
+	private static JsonObject settings(JsonObject modules, String id) {
+		return child(child(modules, id), "settings");
+	}
+
+	private static JsonObject child(JsonObject o, String id) {
+		if (!(o.get(id) instanceof JsonObject)) o.add(id, new JsonObject());
+		return o.getAsJsonObject(id);
+	}
+
+	public static void saveIfDirty() {
+		if (!dirty) return;
+		dirty = false;
+		Saver.later(FILE, json());
+	}
+
+	/** The game is closing: there is no later. */
+	public static void saveNow() {
+		if (dirty) Saver.now(FILE, json());
+	}
+
+	private static String json() {
 		JsonObject modules = new JsonObject();
 		for (Module m : Modules.all()) {
 			JsonObject o = new JsonObject();
@@ -103,20 +156,8 @@ public final class Config {
 			modules.add(m.id, o);
 		}
 		JsonObject root = new JsonObject();
-		root.addProperty("version", 1);
+		root.addProperty("version", 2);
 		root.add("modules", modules);
-		try {
-			Files.createDirectories(file.getParent());
-			// Write to a temp file first so a crash mid-write can't leave a half-written config.
-			Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
-			try (Writer out = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-				GSON.toJson(root, out);
-			}
-			Files.move(tmp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-			return true;
-		} catch (IOException e) {
-			LOG.error("Couldn't save {}", file, e);
-			return false;
-		}
+		return GSON.toJson(root);
 	}
 }

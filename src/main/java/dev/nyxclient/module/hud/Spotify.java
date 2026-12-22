@@ -31,7 +31,7 @@ public final class Spotify extends HudModule {
 	private final Setting.Key previous = add(new Setting.Key("previous_key", "Previous song", 0));
 	private byte @Nullable [] bytes;
 	private boolean picture;
-	private final Anim bar = new Anim(8f, 0f);
+	private final Anim bar = new Anim(8f, 0f, Anim.Kind.HUD);
 
 	public Spotify() {
 		super("spotify", "Spotify", "The song that is playing; pause and skip by key, or click its buttons while the chat is open. Windows only", 0.79f, 0.012f, false);

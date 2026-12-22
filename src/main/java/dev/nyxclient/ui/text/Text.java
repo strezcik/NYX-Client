@@ -95,9 +95,19 @@ public final class Text {
 	/** Draws text with its line top at y. */
 	public static void draw(GuiGraphicsExtractor g, Face face, float size, String text, float x, float y, int argb, float tracking) {
 		if ((argb >>> 24) < 3 || text.isEmpty()) return;
-		int[] cps = NameHide.text(text).codePoints().toArray();
+		int[] cps = codePoints(NameHide.text(text));
 		run(g.guiRenderState, new Matrix3x2f(g.pose()), g.scissorStack.peek(), face, size, cps, 0, cps.length, x,
 			Ui.snap(y + face.ascent() * size), argb, tracking * size);
+	}
+
+	/** String.codePoints() goes through a stream, which is a lot of garbage for every text in every frame. */
+	private static int[] codePoints(String text) {
+		int[] out = new int[text.codePointCount(0, text.length())];
+		for (int i = 0, n = 0; i < text.length(); n++) {
+			out[n] = text.codePointAt(i);
+			i += Character.charCount(out[n]);
+		}
+		return out;
 	}
 
 	/**

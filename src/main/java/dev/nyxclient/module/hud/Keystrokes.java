@@ -53,7 +53,7 @@ public final class Keystrokes extends HudModule {
 	}
 
 	private void key(GuiGraphicsExtractor g, String id, KeyMapping km, float x, float y, float w, float h, String sub) {
-		float p = press.computeIfAbsent(id, k -> new Anim(22f, 0f)).to(km.isDown() ? 1f : 0f).get();
+		float p = press.computeIfAbsent(id, k -> new Anim(22f, 0f, Anim.Kind.HUD)).to(km.isDown() ? 1f : 0f).get();
 		if (background.get() || p > 0.01f) {
 			Glass.fill(g, x, y, w, h, 6, Anim.alpha(0.55f) << 24 | 0x0B0B0E);
 			Glass.stroke(g, x, y, w, h, 6, Anim.white(0.09f + 0.3f * p));

@@ -57,7 +57,11 @@ final class Hands {
 	}
 
 	static void hit(Entity e) {
-		if (Plus.CRITICALS.hold(e)) return;
+		if (!Plus.CRITICALS.hold(e)) strike(e);
+	}
+
+	/** Right now, critical or not. */
+	static void strike(Entity e) {
 		mc().gameMode.attack(mc().player, e);
 		swing();
 	}

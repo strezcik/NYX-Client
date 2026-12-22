@@ -48,7 +48,7 @@ public final class Accessories extends RenderLayer<AvatarRenderState, PlayerMode
 	@Override
 	public void submit(PoseStack pose, SubmitNodeCollector out, int light, AvatarRenderState state, float yRot, float xRot) {
 		var player = Minecraft.getInstance().player;
-		if (!Modules.COSMETICS.enabled() || player == null || state.id != player.getId() || state.isInvisible || state.isSpectator) return;
+		if (state.id != Cosmetics.PREVIEW && (!Modules.COSMETICS.enabled() || player == null || state.id != player.getId()) || state.isInvisible || state.isSpectator) return;
 		float time = state.ageInTicks / 20f;
 		String head = Modules.HEAD_WEAR.get(), face = Modules.FACE_WEAR.get(), wings = Modules.WING_STYLE.get();
 		if (!head.equals("Off") || !face.equals("Off")) {
@@ -66,12 +66,15 @@ public final class Accessories extends RenderLayer<AvatarRenderState, PlayerMode
 			pose.popPose();
 		}
 		if (wings.equals("Off") || state.isFallFlying || state.chestEquipment.has(DataComponents.GLIDER)) return;
-		boolean airborne = !player.onGround() && !player.isPassenger();
-		float speed = airborne ? 8 : 1.4f, reach = airborne ? 0.5f : 0.1f;
-		beat += (time - beatAt) * speed;
-		beatAt = time;
-		reachNow += (reach - reachNow) * 0.08f;
-		float flap = (float) Math.sin(beat);
+		boolean preview = state.id == Cosmetics.PREVIEW;
+		if (!preview) {
+			boolean airborne = !player.onGround() && !player.isPassenger();
+			float speed = airborne ? 8 : 1.4f, reach = airborne ? 0.5f : 0.1f;
+			beat += (time - beatAt) * speed;
+			beatAt = time;
+			reachNow += (reach - reachNow) * 0.08f;
+		}
+		float flap = (float) Math.sin(preview ? time * 1.4f : beat), wide = preview ? 0.1f : reachNow, late = (float) Math.sin((preview ? time * 1.4f : beat) - 0.9);
 		pose.pushPose();
 		getParentModel().root().translateAndRotate(pose);
 		getParentModel().body.translateAndRotate(pose);
@@ -80,9 +83,9 @@ public final class Accessories extends RenderLayer<AvatarRenderState, PlayerMode
 		for (int side = -1; side <= 1; side += 2) {
 			pose.pushPose();
 			pose.translate(side * 0.8f / 16f, 0, 0);
-			pose.rotate(Axis.YP.rotation(-side * (0.42f + flap * reachNow)));
+			pose.rotate(Axis.YP.rotation(-side * (0.42f + flap * wide)));
 			pose.scale(side, 1, 1);
-			part(pose, out, light, wings, Modules.WING_LOOK, 0.25f + (float) Math.sin(beat - 0.9) * reachNow * 0.9f, 14, side < 0);
+			part(pose, out, light, wings, Modules.WING_LOOK, 0.25f + late * wide * 0.9f, 14, side < 0);
 			pose.popPose();
 		}
 		pose.popPose();

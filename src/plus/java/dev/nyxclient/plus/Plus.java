@@ -19,6 +19,10 @@ public final class Plus {
 	static final Fight.WTap W_TAP = new Fight.WTap();
 	static final Fight.ShieldBreaker SHIELD_BREAKER = new Fight.ShieldBreaker();
 
+	static final Fight.StunSlam STUN_SLAM = new Fight.StunSlam();
+	static final Fight.KillAura KILL_AURA = new Fight.KillAura();
+	public static final Flag NO_COOLDOWN = new Flag("no_cooldown", Category.COMBAT, "No Cooldown", "Hits without the pause on your side; the server still decides the damage", false);
+
 	public static final Flag REACH = new Flag("reach", Category.COMBAT, "Reach", "Hit and build from further away", false);
 	public static final Setting.Slider REACH_HIT = REACH.slider("hit", "Hitting", 3.5f, 3, 6, 0.1f, " blocks");
 	public static final Setting.Slider REACH_BUILD = REACH.slider("build", "Building and mining", 5, 4.5f, 6, 0.1f, " blocks");
@@ -32,18 +36,19 @@ public final class Plus {
 
 	/** Derp first: whatever really needs to look somewhere has the last word. */
 	public static final List<Module> ALL = List.of(new Help.Derp(),
-		new Fight.KillAura(), new Fight.TriggerBot(), new Fight.AutoClicker(), AIM_ASSIST, REACH, VELOCITY, CRITICALS, W_TAP, SHIELD_BREAKER, BIG_BOXES,
+		KILL_AURA, new Fight.TeleportAura(), new Fight.TriggerBot(), new Fight.AutoClicker(), AIM_ASSIST, REACH, VELOCITY, CRITICALS, Fight.BACKTRACK, NO_COOLDOWN, W_TAP, SHIELD_BREAKER, STUN_SLAM, BIG_BOXES,
 		new Help.Surround(), new Help.HoleFill(), new Help.AutoTrap(), new Fight.AutoTotem(), new Fight.AutoArmor(), new Fight.AutoPot(), new Fight.AutoSoup(), new Fight.CrystalAura(), new Fight.AnchorAura(), new Fight.BowAimbot(),
 		Move.FLY, new Move.Speed(), Move.STEP, new Move.Spider(), Move.JESUS, Move.NO_FALL, Move.NO_SLOW, Move.LONG_JUMP, Move.HIGH_JUMP, new Move.ElytraFly(), new Move.BoatFly(), Move.BLINK, Move.TIMER,
 		Move.SAFE_WALK, Move.PARKOUR, Move.AUTO_WALK, Move.OMNI_SPRINT, Move.INVENTORY_MOVE,
 		See.ESP, See.TRACERS, See.CHAMS, See.STORAGE, See.SEARCH, See.LIGHT, See.XRAY, See.NAMES, See.FREECAM, See.NO_RENDER, See.CRUMBS, See.LOGOUTS, See.NEW_CHUNKS,
-		Help.SCAFFOLD, Help.FAST_BREAK, new Help.FastPlace(), Help.AUTO_TOOL, new Help.AutoMine(), Help.PACKET_MINE,
+		Help.SCAFFOLD, Help.FAST_BREAK, new Help.FastPlace(), Help.AUTO_TOOL, new Help.AutoMine(), Help.PACKET_MINE, Build.AREA_MINER, Build.BUILDER,
 		new Scan(), new Help.AutoReconnect(), new Help.AutoRespawn(), new Help.AntiAfk(), new Help.FakePlayer());
 
 	static {
 		ClientTickEvents.END_CLIENT_TICK.register(mc -> {
 			Move.tick();
 			See.tick();
+			if (NO_COOLDOWN.enabled()) mc.missTime = 0;
 		});
 	}
 
@@ -65,17 +70,30 @@ public final class Plus {
 	}
 
 	public static void beforeHit(Entity target) {
+		if (STUN_SLAM.before(target)) return;
 		SHIELD_BREAKER.before(target);
 		if (!CRITICALS.enabled()) W_TAP.before();
 	}
 
 	public static void afterHit() {
 		SHIELD_BREAKER.after();
+		STUN_SLAM.after();
 	}
 
 	/** Your own click on someone; true when it waits for a critical moment. */
 	public static boolean holdClick() {
+		if (Build.clicked()) {
+			// Or holding the button would start to break it.
+			Minecraft.getInstance().missTime = 10;
+			return true;
+		}
+		Fight.BACKTRACK.click();
 		return CRITICALS.enabled() && Minecraft.getInstance().hitResult instanceof EntityHitResult hit && CRITICALS.hold(hit.getEntity());
+	}
+
+	/** Attack strength as the rest of the game sees it. */
+	public static boolean ready() {
+		return NO_COOLDOWN.enabled() && !Fight.real;
 	}
 
 	public static float extraBox(Entity e) {

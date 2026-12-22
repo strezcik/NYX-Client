@@ -21,6 +21,9 @@ public abstract class TextHud extends HudModule {
 	private int next;
 	private long lastSample;
 
+	private final @Nullable String[] made = new String[2];
+	private final long[] madeAt = new long[2];
+
 	protected TextHud(String id, String name, String description, char glyph, float x, float y, boolean on) {
 		super(id, name, description, x, y, on);
 		this.glyph = glyph;
@@ -48,13 +51,24 @@ public abstract class TextHud extends HudModule {
 		return graph != null && graph.get() ? SAMPLES + 6 : 0;
 	}
 
+	/** Asked for several times a frame, but no number here has to change more than 30 times a second. */
+	private @Nullable String current(boolean preview) {
+		int i = preview ? 1 : 0;
+		long now = System.nanoTime();
+		if (madeAt[i] == 0 || now - madeAt[i] > 33_000_000) {
+			made[i] = text(preview);
+			madeAt[i] = now;
+		}
+		return made[i];
+	}
+
 	@Override
 	public boolean visible() {
-		return text(false) != null;
+		return current(false) != null;
 	}
 
 	private String shown(boolean preview) {
-		String t = text(preview);
+		String t = current(preview);
 		return t == null ? "" : t;
 	}
 

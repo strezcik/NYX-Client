@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.CoordSpoof;
 import dev.nyxclient.ui.Glass;
@@ -35,7 +36,7 @@ abstract class DeathScreenMixin extends Screen {
 	@Final
 	private LocalPlayer player;
 	@Unique
-	private final Anim nyx$in = new Anim(5f, 0f).to(1f);
+	private final Anim nyx$in = new Anim(5f, 0f, Anim.Kind.OPEN).to(1f);
 
 	protected DeathScreenMixin(Component title) {
 		super(title);
@@ -44,7 +45,7 @@ abstract class DeathScreenMixin extends Screen {
 	/** Blurred and dark instead of red. */
 	@Redirect(method = "extractDeathBackground", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fillGradient(IIIIII)V"))
 	private static void nyx$veil(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int top, int bottom) {
-		if (!VanillaStyle.enabled()) {
+		if (!VanillaStyle.menu(Modules.MENU_DEATH)) {
 			g.fillGradient(x0, y0, x1, y1, top, bottom);
 			return;
 		}
@@ -55,7 +56,7 @@ abstract class DeathScreenMixin extends Screen {
 	/** Title, cause, where it happened, and a line that fills until the buttons work. */
 	@Redirect(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/DeathScreen;visitText(Lnet/minecraft/client/gui/ActiveTextCollector;)V"))
 	private void nyx$text(DeathScreen self, ActiveTextCollector out, GuiGraphicsExtractor g, int mx, int my, float a) {
-		if (!VanillaStyle.enabled()) {
+		if (!VanillaStyle.menu(Modules.MENU_DEATH)) {
 			visitText(out);
 			return;
 		}

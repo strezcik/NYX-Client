@@ -40,7 +40,7 @@ public final class NyxShotScreen extends NyxMenu {
 	private @Nullable List<Path> files;
 	/** Loaded pictures, oldest use first; null while one is loading or when it can't be read. */
 	private final Map<String, @Nullable Pic> pics = new LinkedHashMap<>(16, 0.75f, true);
-	private final Anim scroll = new Anim(16f, 0f), large = new Anim(14f, 0f);
+	private final Anim scroll = new Anim(16f, 0f, Anim.Kind.SCROLL), large = new Anim(14f, 0f, Anim.Kind.OPEN);
 	private float maxScroll;
 	private @Nullable Path open;
 	private boolean openWanted, closed;

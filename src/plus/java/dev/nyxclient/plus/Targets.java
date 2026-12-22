@@ -49,7 +49,7 @@ public final class Targets {
 		Minecraft mc = Minecraft.getInstance();
 		List<LivingEntity> out = new ArrayList<>();
 		for (Entity e : mc.level.entitiesForRendering()) {
-			if (is(e) && distance(e) <= range && (walls || mc.player.hasLineOfSight(e))) out.add((LivingEntity) e);
+			if (is(e) && Fight.BACKTRACK.distance(e) <= range && (walls || mc.player.hasLineOfSight(e))) out.add((LivingEntity) e);
 		}
 		out.sort(switch (order) {
 			case "Lowest health" -> Comparator.comparingDouble(e -> e.getHealth() + e.getAbsorptionAmount());
@@ -66,8 +66,12 @@ public final class Targets {
 
 	/** The point of its body closest to your eyes, so reach is never wasted. */
 	public static Vec3 body(Entity e) {
+		return body(e.getBoundingBox());
+	}
+
+	static Vec3 body(AABB box) {
 		Vec3 eye = Minecraft.getInstance().player.getEyePosition();
-		AABB b = e.getBoundingBox().deflate(0.1);
+		AABB b = box.deflate(0.1);
 		return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ));
 	}
 }

@@ -32,6 +32,7 @@ public final class Glass {
 
 	private static final RenderPipeline FILL = pipeline("fill", "FILL", false);
 	private static final RenderPipeline STROKE = pipeline("stroke", "STROKE", false);
+	private static final RenderPipeline RING = pipeline("ring", "RING", false);
 	private static final RenderPipeline BACKDROP = pipeline("backdrop", "BACKDROP", true);
 	private static final RenderPipeline GLOW = pipeline("glow", "GLOW", false);
 	private static final RenderPipeline IMAGE = pipeline("image", "IMAGE", true);
@@ -69,6 +70,12 @@ public final class Glass {
 		shape(g, STROKE, TextureSetup.noTexture(), x, y, w, h, radius, argb, x - PAD, y - PAD, x + w + PAD, y + h + PAD);
 	}
 
+	/** An even circle line, {@code width} thick and centred on radius r. */
+	public static void ring(GuiGraphicsExtractor g, float cx, float cy, float r, float width, int argb) {
+		float o = r + width / 2;
+		add(g, RING, TextureSetup.noTexture(), cx - o, cy - o, o * 2, o * 2, width, argb, cx - o - PAD, cy - o - PAD, cx + o + PAD, cy + o + PAD);
+	}
+
 	/** A texture stretched over a rounded shape, sampled smoothly (never pixelated); argb tints it. */
 	public static void image(GuiGraphicsExtractor g, Identifier texture, float x, float y, float w, float h, float radius, int argb) {
 		var view = Minecraft.getInstance().getTextureManager().getTexture(texture).getTextureView();
@@ -86,6 +93,7 @@ public final class Glass {
 
 	/** A soft shadow or glow that fades out over {@code soft} units around the shape. */
 	public static void glow(GuiGraphicsExtractor g, float x, float y, float w, float h, float radius, float soft, int argb) {
+		if (Modules.POTATO.enabled() && Modules.POTATO_MENUS.get()) return;
 		float s = Math.max(1, Math.round(soft));
 		float r = Math.min(radius, Math.min(w, h) / 2f);
 		// Bypasses shape(): its radius clamp would wreck the packed softness.

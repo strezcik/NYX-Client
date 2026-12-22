@@ -24,8 +24,8 @@ import org.jspecify.annotations.Nullable;
  * content: the old one fades and lifts away, the new one settles in.
  */
 public abstract class NyxMenu extends Screen {
-	private final Anim enter = new Anim(9f, 0f);
-	private final Anim leave = new Anim(16f, 0f);
+	private final Anim enter = new Anim(9f, 0f, Anim.Kind.OPEN);
+	private final Anim leave = new Anim(16f, 0f, Anim.Kind.OPEN);
 	private @Nullable Runnable next;
 	private final Map<Object, Anim> anims = new HashMap<>();
 	protected final List<Hit> hits = new ArrayList<>();
@@ -89,11 +89,11 @@ public abstract class NyxMenu extends Screen {
 	}
 
 	protected float anim(Object key, boolean on, float speed) {
-		return anims.computeIfAbsent(key, k -> new Anim(speed, on ? 1f : 0f)).to(on ? 1f : 0f).get();
+		return anims.computeIfAbsent(key, k -> new Anim(speed, on ? 1f : 0f, Anim.Kind.HOVER)).to(on ? 1f : 0f).get();
 	}
 
 	protected float animTo(Object key, float target, float speed) {
-		return anims.computeIfAbsent(key, k -> new Anim(speed, target)).to(target).get();
+		return anims.computeIfAbsent(key, k -> new Anim(speed, target, Anim.Kind.HOVER)).to(target).get();
 	}
 
 	protected void hit(float x, float y, float w, float h, Runnable click) {
@@ -250,8 +250,8 @@ public abstract class NyxMenu extends Screen {
 		if (hovered >= 0) {
 			// Appearing from nothing: start under the cursor instead of sliding in from the last spot.
 			if (on < 0.05f) {
-				anims.computeIfAbsent("nyx:bar:x", k -> new Anim(22f, 0f)).snap(xs[hovered]);
-				anims.computeIfAbsent("nyx:bar:w", k -> new Anim(22f, 0f)).snap(widths[hovered]);
+				anims.computeIfAbsent("nyx:bar:x", k -> new Anim(22f, 0f, Anim.Kind.HOVER)).snap(xs[hovered]);
+				anims.computeIfAbsent("nyx:bar:w", k -> new Anim(22f, 0f, Anim.Kind.HOVER)).snap(widths[hovered]);
 			}
 			barX = xs[hovered];
 			barW = widths[hovered];

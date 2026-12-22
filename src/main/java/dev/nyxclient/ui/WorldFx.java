@@ -1,5 +1,6 @@
 package dev.nyxclient.ui;
 
+import net.minecraft.util.Mth;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
@@ -43,6 +44,12 @@ public final class WorldFx {
 	public static final RenderType PLAIN = type("plain", "PLAIN", FLAT), PLAIN_THROUGH = type("plain_through", "PLAIN", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
 
 	private static final int PUDDLES = 24;
+	/** Four fixed random numbers for each floating particle. */
+	private static final float[] SEEDS = new float[(int) Modules.MOTE_COUNT.max * 4];
+
+	static {
+		for (int i = 0; i < SEEDS.length; i++) SEEDS[i] = hash(i / 4, i % 4 + 1);
+	}
 
 	private record Jump(Vec3 at, long start, int rgb, float size) {
 	}
@@ -209,16 +216,18 @@ public final class WorldFx {
 		float size = Modules.MOTE_SIZE.get() * (fly ? 0.14f : snow ? 0.11f : 0.095f), alpha = Modules.MOTE_ALPHA.get() / 100;
 		double time = Sky.seconds() * Modules.MOTE_SPEED.get(), wide = 26, high = 14;
 		var cam = mc.gameRenderer.mainCamera();
-		Vector3fc left = cam.leftVector(), up = cam.upVector();
+		Vector3fc left = cam.leftVector(), up = cam.upVector(), ahead = cam.forwardVector();
 		for (int i = 0; i < count; i++) {
-			float a = hash(i, 1), b = hash(i, 2), c = hash(i, 3), d = hash(i, 4);
+			float a = SEEDS[i * 4], b = SEEDS[i * 4 + 1], c = SEEDS[i * 4 + 2], d = SEEDS[i * 4 + 3];
 			double sway = 0.6 + a;
-			double x = a * wide + Math.sin(time * 0.31 * sway + b * 40) * (fly ? 1.4 : 0.7) + time * (b - 0.5) * 0.3;
-			double y = b * high + Math.sin(time * 0.43 * sway + c * 40) * (fly ? 0.9 : 0.25) + time * (snow ? -0.55 - 0.4 * c : ember ? 0.45 + 0.5 * c : (c - 0.5) * 0.12);
-			double z = c * wide + Math.cos(time * 0.27 * sway + a * 40) * (fly ? 1.4 : 0.7) + time * (a - 0.5) * 0.3;
+			double x = a * wide + Mth.sin(time * 0.31 * sway + b * 40) * (fly ? 1.4 : 0.7) + time * (b - 0.5) * 0.3;
+			double y = b * high + Mth.sin(time * 0.43 * sway + c * 40) * (fly ? 0.9 : 0.25) + time * (snow ? -0.55 - 0.4 * c : ember ? 0.45 + 0.5 * c : (c - 0.5) * 0.12);
+			double z = c * wide + Mth.cos(time * 0.27 * sway + a * 40) * (fly ? 1.4 : 0.7) + time * (a - 0.5) * 0.3;
 			float px = (float) (wrap(x - camera.x, wide) - wide / 2), py = (float) (wrap(y - camera.y, high) - high / 2), pz = (float) (wrap(z - camera.z, wide) - wide / 2);
 			float far = Math.max(Math.max(Math.abs(px), Math.abs(pz)) / (float) (wide / 2), Math.abs(py) / (float) (high / 2)), close = (float) Math.sqrt(px * px + py * py + pz * pz);
-			float beat = fly ? (float) Math.pow(0.5 + 0.5 * Math.sin(time * (1.1 + d) + d * 40), 3) : ember ? 0.6f + 0.4f * (float) Math.sin(time * 5 * sway + d * 40) : 0.65f + 0.35f * (float) Math.sin(time * 0.9 * sway + d * 40);
+			// Nothing of it would show at the edge of the box or right in the eye; behind you neither.
+			if (far >= 1 || close <= 0.6f || px * ahead.x() + py * ahead.y() + pz * ahead.z() < -1.5f) continue;
+			float beat = fly ? (float) Math.pow(0.5 + 0.5 * Mth.sin(time * (1.1 + d) + d * 40), 3) : ember ? 0.6f + 0.4f * Mth.sin(time * 5 * sway + d * 40) : 0.65f + 0.35f * Mth.sin(time * 0.9 * sway + d * 40);
 			float show = alpha * beat * Anim.clamp01((1 - far) * 4) * Anim.clamp01((close - 0.6f) * 1.5f);
 			if (show < 0.015f) continue;
 			float s = size * (0.6f + 0.8f * d) * 2;

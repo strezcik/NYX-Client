@@ -12,7 +12,7 @@ import net.minecraft.util.Util;
 
 /** A quiet clock over the game after a while without any input. */
 final class Afk {
-	private static final Anim SHOWN = new Anim(4f, 0f);
+	private static final Anim SHOWN = new Anim(4f, 0f, Anim.Kind.OPEN);
 	private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
 	private Afk() {

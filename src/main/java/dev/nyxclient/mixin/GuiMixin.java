@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.ui.VanillaStyle;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.screen.NyxPauseScreen;
@@ -28,17 +29,16 @@ abstract class GuiMixin {
 	/** Swaps the vanilla pause, title, world and server menus for Nyx's. F3+Esc (no menu) still pauses without one. */
 	@ModifyVariable(method = "setScreen", at = @At("HEAD"), argsOnly = true)
 	private Screen nyx$pauseScreen(Screen screen) {
-		if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && !NyxPauseScreen.openingVanilla && Modules.INTERFACE.pauseMenu.get()) {
+		if (screen instanceof PauseScreen pause && pause.showsPauseMenu() && !NyxPauseScreen.openingVanilla && VanillaStyle.menu(Modules.MENU_PAUSE)) {
 			return new NyxPauseScreen();
 		}
-		if (!Modules.INTERFACE.titleScreen.get()) return screen;
-		if (screen instanceof TitleScreen) {
-			return NyxLockScreen.unlocked ? new NyxTitleScreen() : new NyxLockScreen();
+		if (screen instanceof TitleScreen && VanillaStyle.menu(Modules.MENU_TITLE)) {
+			return NyxLockScreen.unlocked || !Modules.MENU_LOCK.get() ? new NyxTitleScreen() : new NyxLockScreen();
 		}
-		if (screen instanceof SelectWorldScreen worlds) {
+		if (screen instanceof SelectWorldScreen worlds && VanillaStyle.menu(Modules.MENU_WORLDS)) {
 			return new NyxWorldScreen(((ScreenParents.Worlds) worlds).nyx$parent());
 		}
-		if (screen instanceof JoinMultiplayerScreen servers) {
+		if (screen instanceof JoinMultiplayerScreen servers && VanillaStyle.menu(Modules.MENU_SERVERS)) {
 			return new NyxServerScreen(((ScreenParents.Servers) servers).nyx$parent());
 		}
 		return screen;

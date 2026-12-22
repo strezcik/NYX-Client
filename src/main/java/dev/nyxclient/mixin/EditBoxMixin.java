@@ -18,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 abstract class EditBoxMixin {
 	@Unique
 	private static boolean nyx$on() {
-		return VanillaStyle.styles(Minecraft.getInstance().gui.screen());
+		return VanillaStyle.inter(Minecraft.getInstance().gui.screen());
 	}
 
 	@Unique

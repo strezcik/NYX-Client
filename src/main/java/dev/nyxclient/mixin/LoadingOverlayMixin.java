@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.Anim;
@@ -32,13 +33,13 @@ abstract class LoadingOverlayMixin {
 
 	@Redirect(method = "extractRenderState", at = @At(value = "INVOKE", target = "Ljava/util/function/IntSupplier;getAsInt()I"))
 	private int nyx$background(IntSupplier brand) {
-		return Modules.INTERFACE.titleScreen.get() ? 0xFF070709 : brand.getAsInt();
+		return VanillaStyle.menu(Modules.MENU_LOADING) ? 0xFF070709 : brand.getAsInt();
 	}
 
 	@Redirect(method = "extractRenderState", at = @At(value = "INVOKE",
 		target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blit(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIFFIIIIIII)V"))
 	private void nyx$logo(GuiGraphicsExtractor g, RenderPipeline pipeline, Identifier id, int x, int y, float u, float v, int w, int h, int srcW, int srcH, int texW, int texH, int color) {
-		if (!Modules.INTERFACE.titleScreen.get()) {
+		if (!VanillaStyle.menu(Modules.MENU_LOADING)) {
 			g.blit(pipeline, id, x, y, u, v, w, h, srcW, srcH, texW, texH, color);
 			return;
 		}
@@ -53,10 +54,16 @@ abstract class LoadingOverlayMixin {
 
 	@Inject(method = "extractProgressBar", at = @At("HEAD"), cancellable = true)
 	private void nyx$bar(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, float fade, CallbackInfo ci) {
-		if (!Modules.INTERFACE.titleScreen.get() || !nyx$shadersReady) return;
+		if (!VanillaStyle.menu(Modules.MENU_LOADING) || !nyx$shadersReady) return;
 		float w = Math.min(160, x1 - x0);
 		VanillaStyle.bar(g, g.guiWidth() / 2f - w / 2f, (y0 + y1) / 2f - 1, w, 2, currentProgress, fade);
 		ci.cancel();
+	}
+
+	/** Vanilla takes two seconds to fade to the menu after everything is loaded. */
+	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "CONSTANT", args = "floatValue=1000.0"))
+	private float nyx$quick(float millis) {
+		return Modules.QUICK.enabled() && Modules.QUICK_START.get() ? 160 : millis;
 	}
 
 	@Inject(method = "tick", at = @At("RETURN"))

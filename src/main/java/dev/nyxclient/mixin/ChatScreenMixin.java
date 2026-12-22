@@ -3,7 +3,6 @@ package dev.nyxclient.mixin;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.nyxclient.ui.ChatExtras;
 import dev.nyxclient.ui.NyxChat;
-import dev.nyxclient.ui.VanillaStyle;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -31,20 +30,20 @@ abstract class ChatScreenMixin extends Screen {
 
 	@Inject(method = "init", at = @At("HEAD"))
 	private void nyx$open(CallbackInfo ci) {
-		NyxChat.OPEN.snap(0f).to(1f);
+		NyxChat.open();
 	}
 
 	/** Room inside the bar: text starts clear of its rounded edge and stops before the send glyph. */
 	@Inject(method = "init", at = @At("RETURN"))
 	private void nyx$inset(CallbackInfo ci) {
-		if (!VanillaStyle.enabled()) return;
+		if (!NyxChat.look()) return;
 		input.setX(9);
 		input.setWidth(width - 9 - 24);
 	}
 
 	@Unique
 	private boolean nyx$overSend(double x, double y) {
-		return VanillaStyle.enabled() && x >= width - 22 && x <= width - 2 && y >= height - 15 && y <= height;
+		return NyxChat.look() && x >= width - 22 && x <= width - 2 && y >= height - 15 && y <= height;
 	}
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
@@ -81,7 +80,7 @@ abstract class ChatScreenMixin extends Screen {
 	/** The flat black input strip becomes a glass bar that rises in. */
 	@Redirect(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V", ordinal = 0))
 	private void nyx$bar(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
-		if (VanillaStyle.enabled()) NyxChat.inputBar(g, x1 + 2, y1 + 2);
+		if (NyxChat.look()) NyxChat.inputBar(g, x1 + 2, y1 + 2);
 		else g.fill(x0, y0, x1, y1, color);
 	}
 }

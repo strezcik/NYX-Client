@@ -26,7 +26,7 @@ abstract class HudMixin {
 	/** The hotbar and xp bar are drawn in Nyx glass. */
 	@Inject(method = "extractHotbarAndDecorations", at = @At("HEAD"))
 	private void nyx$begin(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
-		VanillaStyle.hud = VanillaStyle.enabled();
+		VanillaStyle.hud = VanillaStyle.on(Modules.HOTBAR, Modules.HOTBAR_BAR);
 	}
 
 	@Inject(method = "extractHotbarAndDecorations", at = @At("RETURN"))
@@ -43,7 +43,7 @@ abstract class HudMixin {
 	/** Hearts, hunger, armour and air become bars. */
 	@Inject(method = "extractPlayerHealth", at = @At("HEAD"), cancellable = true)
 	private void nyx$bars(GuiGraphicsExtractor g, CallbackInfo ci) {
-		if (!VanillaStyle.enabled() || !(Minecraft.getInstance().getCameraEntity() instanceof Player p)) return;
+		if (!VanillaStyle.on(Modules.HOTBAR, Modules.HOTBAR_HEALTH) || !(Minecraft.getInstance().getCameraEntity() instanceof Player p)) return;
 		NyxHud.draw(g, p);
 		ci.cancel();
 	}
@@ -52,7 +52,7 @@ abstract class HudMixin {
 	@Inject(method = {"extractSelectedItemName", "extractOverlayMessage", "extractTitle"}, at = @At("HEAD"))
 	private void nyx$textOn(CallbackInfo ci) {
 		nyx$was = VanillaStyle.active;
-		VanillaStyle.active = VanillaStyle.enabled();
+		VanillaStyle.active = !VanillaStyle.plain();
 	}
 
 	@Inject(method = {"extractSelectedItemName", "extractOverlayMessage", "extractTitle"}, at = @At("RETURN"))

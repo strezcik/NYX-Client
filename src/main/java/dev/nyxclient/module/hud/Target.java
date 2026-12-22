@@ -28,7 +28,7 @@ public final class Target extends HudModule {
 	private final Setting.Slider stay = add(new Setting.Slider("stay", "Stay for", 3, 1, 10, 1, " s"));
 	private @Nullable LivingEntity shown;
 	private long seen;
-	private final Anim health = new Anim(10f, 1f), trail = new Anim(3f, 1f), in = new Anim(14f, 0f);
+	private final Anim health = new Anim(10f, 1f, Anim.Kind.HUD), trail = new Anim(3f, 1f, Anim.Kind.HUD), in = new Anim(14f, 0f, Anim.Kind.HUD);
 
 	public Target() {
 		super("target", "Target Info", "Health, distance and gear of who you fight", 0.56f, 0.56f, false);

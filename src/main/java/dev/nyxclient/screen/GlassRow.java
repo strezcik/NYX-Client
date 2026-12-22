@@ -19,8 +19,8 @@ public final class GlassRow extends AbstractButton {
 	private final boolean danger;
 	private final Supplier<Float> visibility;
 	private final Consumer<GlassRow> action;
-	private final Anim hover = new Anim(16f, 0f);
-	private final Anim press = new Anim(22f, 0f);
+	private final Anim hover = new Anim(16f, 0f, Anim.Kind.HOVER);
+	private final Anim press = new Anim(22f, 0f, Anim.Kind.HOVER);
 
 	public GlassRow(int x, int y, int w, int h, Component message, boolean danger, Supplier<Float> visibility, Consumer<GlassRow> action) {
 		super(x, y, w, h, message);

@@ -28,7 +28,7 @@ public final class NyxPauseScreen extends Screen {
 	private static final int HEADER = 28;
 	private static final float RADIUS = 10f;
 
-	private final Anim open = new Anim(13f, 0f).to(1f);
+	private final Anim open = new Anim(13f, 0f, Anim.Kind.OPEN).to(1f);
 	private @Nullable Screen after;
 	private boolean closing;
 	private int cardX, cardY, cardH;
@@ -118,7 +118,7 @@ public final class NyxPauseScreen extends Screen {
 	}
 
 	private boolean blurOn() {
-		return Modules.INTERFACE.blur.get() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
+		return Modules.INTERFACE.blurs() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
 	}
 
 	@Override

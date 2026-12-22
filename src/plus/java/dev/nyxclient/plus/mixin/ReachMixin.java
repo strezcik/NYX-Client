@@ -14,6 +14,11 @@ abstract class ReachMixin {
 		return (Object) this instanceof LocalPlayer && Plus.REACH.enabled() ? Math.max(range, Plus.REACH_HIT.get()) : range;
 	}
 
+	@ModifyReturnValue(method = "getAttackStrengthScale", at = @At("RETURN"))
+	private float nyx$ready(float strength) {
+		return (Object) this instanceof LocalPlayer && Plus.ready() ? 1 : strength;
+	}
+
 	@ModifyReturnValue(method = "blockInteractionRange", at = @At("RETURN"))
 	private double nyx$build(double range) {
 		return (Object) this instanceof LocalPlayer && Plus.REACH.enabled() ? Math.max(range, Plus.REACH_BUILD.get()) : range;

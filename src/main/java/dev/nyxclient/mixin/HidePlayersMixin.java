@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.ui.Savings;
 import dev.nyxclient.module.Modules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.culling.Frustum;
@@ -17,6 +18,6 @@ abstract class HidePlayersMixin {
 	private void nyx$hide(Entity entity, Frustum culler, double x, double y, double z, float partialTicks, CallbackInfoReturnable<Boolean> cir) {
 		if (Modules.HIDE_PLAYERS.enabled() && entity instanceof Player && entity != Minecraft.getInstance().player) cir.setReturnValue(false);
 		float far = Modules.ENTITY_DISTANCE.get();
-		if (Modules.PERFORMANCE.enabled() && !(entity instanceof Player) && entity.distanceToSqr(x, y, z) > far * far) cir.setReturnValue(false);
+		if (Modules.PERFORMANCE.enabled() && !(entity instanceof Player) && (entity.distanceToSqr(x, y, z) > far * far || Savings.hidden(entity))) cir.setReturnValue(false);
 	}
 }

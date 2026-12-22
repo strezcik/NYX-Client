@@ -27,8 +27,8 @@ public final class NyxLockScreen extends NyxMenu {
 	private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm");
 	private static final float UNLOCK_DRAG = 70;
 
-	private final Anim unlock = new Anim(6.5f, 0f);
-	private final Anim drag = new Anim(18f, 0f);
+	private final Anim unlock = new Anim(6.5f, 0f, Anim.Kind.OPEN);
+	private final Anim drag = new Anim(18f, 0f, Anim.Kind.HOVER);
 	private boolean pressed;
 	private float pressY, pullY;
 

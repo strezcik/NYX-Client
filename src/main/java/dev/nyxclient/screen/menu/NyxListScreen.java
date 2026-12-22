@@ -26,13 +26,13 @@ public abstract class NyxListScreen<T> extends NyxMenu {
 	protected final Screen parent;
 	protected final TextInput search;
 	private static final float STEP = CARD_H + CARD_GAP;
-	private final Anim scroll = new Anim(16f, 0f);
+	private final Anim scroll = new Anim(16f, 0f, Anim.Kind.SCROLL);
 	/** Where each card is right now, in list units; it glides to where it belongs. */
 	private final Map<T, Anim> rows = new IdentityHashMap<>();
 	/** The card under a held button, and still while it glides into its place afterwards. */
 	private @Nullable T held;
 	private boolean pressed, dragging, pressedIcon;
-	private final Anim lift = new Anim(18f, 0f);
+	private final Anim lift = new Anim(18f, 0f, Anim.Kind.HOVER);
 	/** The pointer between whole pixels, and where on the card it took hold. */
 	private float pointerY, pressY, grabY;
 	private long lastFrame;
@@ -155,7 +155,7 @@ public abstract class NyxListScreen<T> extends NyxMenu {
 	}
 
 	private void row(GuiGraphicsExtractor g, T e, int i, float lx, float lw, float sc, float bottom) {
-		Anim at = rows.computeIfAbsent(e, k -> new Anim(14f, i * STEP));
+		Anim at = rows.computeIfAbsent(e, k -> new Anim(14f, i * STEP, Anim.Kind.HOVER));
 		boolean mine = e == held, carried = mine && dragging;
 		float y = TOP - sc + (carried ? at.snap(heldY()).get() : at.to(i * STEP).get());
 		if (y + CARD_H < TOP - 10 || y > bottom) return;

@@ -2,7 +2,8 @@ package dev.nyxclient.mixin;
 
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
-import dev.nyxclient.ui.VanillaStyle;
+import dev.nyxclient.ui.NyxChat;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import com.mojang.brigadier.suggestion.Suggestion;
 import java.util.List;
@@ -31,13 +32,13 @@ abstract class SuggestionsMixin {
 	@Shadow
 	private int current;
 	@Unique
-	private final Anim nyx$row = new Anim(24f, -1f);
+	private final Anim nyx$row = new Anim(24f, -1f, Anim.Kind.HOVER);
 	@Unique
-	private final Anim nyx$scroll = new Anim(18f, 0f);
+	private final Anim nyx$scroll = new Anim(18f, 0f, Anim.Kind.SCROLL);
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
 	private void nyx$panel(GuiGraphicsExtractor g, int mx, int my, CallbackInfo ci) {
-		if (!VanillaStyle.enabled()) return;
+		if (!NyxChat.look(Minecraft.getInstance().gui.screen())) return;
 		float x = rect.getX() - 4, y = rect.getY() - 2, w = rect.getWidth() + 10, h = rect.getHeight() + 4;
 		Glass.glow(g, x, y + 2, w, h, 6, 12, Anim.alpha(0.4f) << 24);
 		Glass.fill(g, x, y, w, h, 6, Anim.alpha(0.92f) << 24 | 0x0D0D10);
@@ -56,11 +57,11 @@ abstract class SuggestionsMixin {
 
 	@Redirect(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;fill(IIIII)V"))
 	private void nyx$noFill(GuiGraphicsExtractor g, int x0, int y0, int x1, int y1, int color) {
-		if (!VanillaStyle.enabled()) g.fill(x0, y0, x1, y1, color);
+		if (!NyxChat.look(Minecraft.getInstance().gui.screen())) g.fill(x0, y0, x1, y1, color);
 	}
 
 	@ModifyArg(method = "extractRenderState", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;text(Lnet/minecraft/client/gui/Font;Ljava/lang/String;III)V"), index = 4)
 	private int nyx$color(int color) {
-		return !VanillaStyle.enabled() ? color : color == -256 ? -1 : 0xFF9A9AA2;
+		return !NyxChat.look(Minecraft.getInstance().gui.screen()) ? color : color == -256 ? -1 : 0xFF9A9AA2;
 	}
 }

@@ -1,7 +1,7 @@
 package dev.nyxclient.mixin;
 
 import dev.nyxclient.ui.SmoothScroll;
-import dev.nyxclient.ui.VanillaStyle;
+import dev.nyxclient.ui.Anim;
 import net.minecraft.client.gui.components.AbstractScrollArea;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.network.chat.Component;
@@ -39,7 +39,7 @@ abstract class ScrollAreaMixin extends AbstractWidget implements SmoothScroll {
 
 	@Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
 	private void nyx$wheel(double mx, double my, double sx, double sy, CallbackInfoReturnable<Boolean> cir) {
-		if (!visible || !VanillaStyle.enabled()) return;
+		if (!visible || !Anim.Kind.SCROLL.moves()) return;
 		double from = Double.isNaN(nyx$target) ? scrollAmount() : nyx$target;
 		nyx$target = Mth.clamp(from - sy * scrollRate(), 0, maxScrollAmount());
 		nyx$set = scrollAmount();

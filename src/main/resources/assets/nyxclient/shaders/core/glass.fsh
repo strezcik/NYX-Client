@@ -34,6 +34,11 @@ void main() {
     // Dither by under one 8-bit step so wide, faint gradients don't show rings.
     float n = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5;
     vec4 color = vec4(vertexColor.rgb, vertexColor.a * (1.0 - t) * (1.0 - t) + n / 255.0);
+#elif defined(RING)
+    // The radius is the line's width here.
+    float d = abs(length(localPos) - halfSize.x + radius * 0.5) - radius * 0.5;
+    float px = max(fwidth(length(localPos)), 1e-4);
+    vec4 color = vec4(vertexColor.rgb, vertexColor.a * (1.0 - smoothstep(-0.5 * px, 0.5 * px, d)));
 #else
     float d = roundedBox(localPos, halfSize, radius);
     // One screen pixel in GUI units, so edges stay crisp at every GUI scale.

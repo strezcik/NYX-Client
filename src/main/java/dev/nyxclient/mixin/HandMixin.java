@@ -17,15 +17,19 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Hand View. */
+/** Hand View, Low Totem and Low Shield. */
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 abstract class HandMixin {
 	@Inject(method = "submitArmWithItem", at = @At("HEAD"))
 	private void nyx$place(PlayerRenderState player, FirstPersonHandsAndItemsRenderState state, float partialTicks, float xRot, InteractionHand hand, float attack,
 			ItemStack item, float inverseArmHeight, PoseStack pose, SubmitNodeCollector nodes, int light, CallbackInfo ci) {
 		pose.pushPose();
+		if (Modules.LOW_TOTEM.enabled() && item.is(Items.TOTEM_OF_UNDYING)) pose.translate(0, -0.5f * Modules.TOTEM_LOWER.get() / 100, 0);
+		if (Modules.LOW_SHIELD.enabled() && item.is(Items.SHIELD)) {
+			boolean blocking = player.avatarRenderState != null && player.avatarRenderState.isUsingItem && player.avatarRenderState.useItemHand == hand;
+			pose.translate(0, -0.5f * (blocking ? Modules.SHIELD_BLOCKING : Modules.SHIELD_LOWER).get() / 100, 0);
+		}
 		if (!Modules.HAND.enabled()) return;
-		if (item.is(Items.SHIELD) || item.is(Items.TOTEM_OF_UNDYING)) pose.translate(0, -Modules.SHIELD_Y.get(), 0);
 		// Vanilla drops the swing while eating or blocking; 1.7 showed both.
 		if (Modules.OLD_SWING.get() && attack > 0 && player.avatarRenderState != null && player.avatarRenderState.isUsingItem) {
 			float k = (float) Math.sin(Math.sqrt(attack) * Math.PI);
@@ -45,6 +49,9 @@ abstract class HandMixin {
 	private void nyx$item(PlayerRenderState player, FirstPersonHandsAndItemsRenderState state, float partialTicks, float xRot, InteractionHand hand, float attack,
 			ItemStack item, float inverseArmHeight, PoseStack pose, SubmitNodeCollector nodes, int light, CallbackInfo ci) {
 		nyx$pose(player, hand, pose, 0);
+		float s = Modules.LOW_TOTEM.enabled() && item.is(Items.TOTEM_OF_UNDYING) ? Modules.TOTEM_SIZE.get() / 100
+			: Modules.LOW_SHIELD.enabled() && item.is(Items.SHIELD) ? Modules.SHIELD_SIZE.get() / 100 : 1;
+		pose.scale(s, s, s);
 	}
 
 	@Inject(method = "submitArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IFFLnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V"))

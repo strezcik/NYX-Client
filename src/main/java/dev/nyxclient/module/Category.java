@@ -7,6 +7,8 @@ public enum Category {
 	VISUALS("Visuals", Section.MODULES, ''),
 	WORLD("World", Section.MODULES, ''),
 	PLAYER("Player", Section.MODULES, ''),
+	/** No cheats, but some servers don't want them: worth asking before. */
+	CAREFUL("Ask first", Section.MODULES, '\ue193'),
 	/** Nyx+ only; without modules they don't show. */
 	COMBAT("Combat", Section.PLUS, '\ue2b4'),
 	MOVEMENT("Movement", Section.PLUS, '\ue3b9'),

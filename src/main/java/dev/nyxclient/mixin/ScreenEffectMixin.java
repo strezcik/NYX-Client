@@ -32,15 +32,21 @@ abstract class ScreenEffectMixin {
 		return Modules.LOW_FIRE.enabled() ? Math.round((color >>> 24) * Modules.FIRE_ALPHA.get() / 100) << 24 | 0xFFFFFF : color;
 	}
 
-	/** Totem Pop: how big the totem on your screen gets. */
+	/** Low Totem Pop. */
 	@Inject(method = "renderItemActivationAnimation", at = @At("HEAD"), cancellable = true)
 	private void nyx$noTotem(CallbackInfo ci) {
-		if (Modules.TOTEM_POP.enabled() && Modules.POP_SIZE.get() <= 0) ci.cancel();
+		if (Modules.LOW_POP.enabled() && Modules.POP_SIZE.get() <= 0) ci.cancel();
+	}
+
+	/** Lower by the same part of the screen however far away it still is. */
+	@WrapOperation(method = "renderItemActivationAnimation", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;translate(FFF)V"))
+	private void nyx$lowPop(PoseStack pose, float x, float y, float z, Operation<Void> original) {
+		original.call(pose, x, Modules.LOW_POP.enabled() ? y + 0.7f * z * Modules.POP_LOWER.get() / 100 : y, z);
 	}
 
 	@WrapOperation(method = "renderItemActivationAnimation", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/PoseStack;scale(FFF)V"))
 	private void nyx$totemSize(PoseStack pose, float x, float y, float z, Operation<Void> original) {
-		float f = Modules.TOTEM_POP.enabled() ? Modules.POP_SIZE.get() / 100 : 1;
+		float f = Modules.LOW_POP.enabled() ? Modules.POP_SIZE.get() / 100 : 1;
 		original.call(pose, x * f, y * f, z * f);
 	}
 }

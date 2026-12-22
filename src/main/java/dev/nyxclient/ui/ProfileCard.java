@@ -2,6 +2,7 @@ package dev.nyxclient.ui;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
+import dev.nyxclient.Accounts;
 import dev.nyxclient.Stats;
 import dev.nyxclient.ui.text.Face;
 import dev.nyxclient.ui.text.Text;
@@ -15,6 +16,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.TextStyle;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -59,10 +61,10 @@ public final class ProfileCard {
 	private static @Nullable ResolvableProfile profile;
 	private static Model.@Nullable Simple wide, slim;
 
-	public final Anim shown = new Anim(12f, 0f);
+	public final Anim shown = new Anim(12f, 0f, Anim.Kind.OPEN);
 	public boolean open;
-	private int tab;
-	private final Anim tabX = new Anim(16f, 0f), tabIn = new Anim(10f, 1f);
+	private int tab, page;
+	private final Anim tabX = new Anim(16f, 0f, Anim.Kind.HOVER), tabIn = new Anim(10f, 1f, Anim.Kind.OPEN);
 	private final Map<String, Anim> hovers = new HashMap<>();
 	private final Map<String, FaviconTexture> icons = new HashMap<>();
 	private float x, y, mx = -1e4f, my = -1e4f;
@@ -80,7 +82,7 @@ public final class ProfileCard {
 		return profile;
 	}
 
-	private static PlayerSkin skin() {
+	static PlayerSkin skin() {
 		return Minecraft.getInstance().playerSkinRenderCache().getOrDefault(profile()).playerSkin();
 	}
 
@@ -131,7 +133,7 @@ public final class ProfileCard {
 
 	private float hover(String key, float hx, float hy, float hw, float hh) {
 		boolean on = Ui.inside(mx, my, hx, hy, hw, hh);
-		return hovers.computeIfAbsent(key, k -> new Anim(14f, 0f)).to(on ? 1f : 0f).get();
+		return hovers.computeIfAbsent(key, k -> new Anim(14f, 0f, Anim.Kind.HOVER)).to(on ? 1f : 0f).get();
 	}
 
 	/** Draws the card with its top-left at x, y (Nyx units) while open or closing; mouse in the same units. */
@@ -460,30 +462,73 @@ public final class ProfileCard {
 
 	// ---- Accounts ----
 
+	/** The rows that can be clicked are logins; the others are only play time. */
 	private void accounts(GuiGraphicsExtractor g, float top, float a) {
-		String current = Minecraft.getInstance().getUser().getName();
-		List<Map.Entry<String, Long>> list = Stats.accounts().entrySet().stream()
-			.sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(4).toList();
-		float rh = 30;
-		if (list.isEmpty()) Ui.text(g, Type.small("Accounts you play on show up here."), x + PAD, top + 6, Anim.white(a * 0.5f));
-		for (int i = 0; i < list.size(); i++) {
-			String name = list.get(i).getKey();
+		String current = Minecraft.getInstance().getUser().getName(), code = Accounts.code();
+		if (!code.isEmpty()) {
+			signIn(g, top, a, code);
+			return;
+		}
+		Map<String, Long> times = Stats.accounts();
+		Map<String, Accounts.Login> logins = new LinkedHashMap<>();
+		for (Accounts.Login l : Accounts.others()) logins.put(l.name(), l);
+		List<String> names = new java.util.ArrayList<>(List.of(current));
+		names.addAll(logins.keySet());
+		times.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).map(Map.Entry::getKey).filter(n -> !names.contains(n)).forEach(names::add);
+		float rh = 30, foot = top + 4 * rh + 4;
+		int pages = (names.size() + 3) / 4;
+		page = Math.min(page, pages - 1);
+		for (int i = 0; i < 4 && page * 4 + i < names.size(); i++) {
+			String name = names.get(page * 4 + i);
 			boolean me = name.equals(current);
+			Accounts.Login login = logins.get(name);
 			float st = Anim.clamp01(a * 1.5f - i * 0.1f);
 			float ry = top + i * rh + (1f - st) * 5f, rx = x + PAD;
+			float hv = login == null ? 0 : hover("account" + i, rx - 6, ry - 2, W - PAD * 2 + 12, rh - 2);
+			if (hv > 0.01f) Glass.fill(g, rx - 6, ry - 2, W - PAD * 2 + 12, rh - 2, 9, Anim.white(st * 0.07f * hv));
 			if (me) face(g, rx + 1, ry + 2, 20, st);
 			else {
 				Glass.fill(g, rx, ry + 1, 22, 22, 6, Anim.white(st * 0.08f));
 				Text.icon(g, ICON_USER, 11, rx + 11, ry + 12, Anim.white(st * 0.6f));
 			}
 			Ui.text(g, Type.body(name), rx + 30, ry + 2, Anim.white(st));
-			Ui.text(g, Type.small(me ? "Signed in now" : "Played on this PC"), rx + 30, ry + 14, Anim.white(st * 0.45f));
-			Component time = Type.small(Stats.time(list.get(i).getValue()));
+			Ui.text(g, Type.small(me ? "Signed in now" : login != null ? "Click to switch" : "Played on this PC"), rx + 30, ry + 14, Anim.white(st * (0.45f + 0.35f * hv)));
+			Component time = Type.small(Stats.time(times.getOrDefault(name, 0L)));
 			Ui.text(g, time, x + W - PAD - Ui.textWidth(time), ry + 8, Anim.white(st * 0.7f));
+			if (login != null) hit(rx - 6, ry - 2, W - PAD * 2 + 12, rh - 2, () -> Accounts.use(login));
 		}
-		// Signing in happens in the launcher; Nyx never sees or stores account logins.
-		Ui.text(g, Type.small("To switch account, pick it in your launcher and start the game again."), x + PAD, top + 4 * rh + 10, Anim.white(a * 0.4f));
-		Ui.text(g, Type.small("Nyx keeps separate play time for every account you use."), x + PAD, top + 4 * rh + 22, Anim.white(a * 0.4f));
+		float right = x + W - PAD;
+		if (pages > 1) right -= pill(g, "page", (page + 1) + " / " + pages, right, foot, a, () -> page = (page + 1) % pages) + 8;
+		if (Accounts.available()) pill(g, "add", Accounts.busy() ? "Cancel" : "Add account", right, foot, a, Accounts::add);
+		String say = Accounts.available() ? Accounts.status() : "Start Nyx with the Nyx Launcher to switch accounts here.";
+		Ui.text(g, Type.small(say), x + PAD, foot + 7, Anim.white(a * 0.5f));
+	}
+
+	private void signIn(GuiGraphicsExtractor g, float top, float a, String code) {
+		float w = Text.width(Face.DISPLAY_BOLD, 26, code, 0.12f);
+		Text.draw(g, Face.DISPLAY_BOLD, 26, code, x + W / 2f - w / 2f, top + 26, Anim.white(a), 0.12f);
+		Component how = Type.small(Accounts.status()), copied = Type.small("The code is copied, so you can paste it there");
+		Ui.text(g, how, x + W / 2f - Ui.textWidth(how) / 2f, top + 8, Anim.white(a * 0.6f));
+		Ui.text(g, copied, x + W / 2f - Ui.textWidth(copied) / 2f, top + 64, Anim.white(a * 0.45f));
+		float foot = top + 4 * 30 + 4, right = x + W - PAD;
+		right -= pill(g, "open", "Open the page again", right, foot, a, Accounts::open) + 8;
+		pill(g, "cancel", "Cancel", right, foot, a, Accounts::cancel);
+	}
+
+	/** A small button that ends at right; returns its width. */
+	private float pill(GuiGraphicsExtractor g, String key, String label, float right, float py, float a, Runnable run) {
+		Component c = Type.small(label);
+		float w = Ui.textWidth(c) + 22, h = 24, px = right - w, hv = hover(key, px, py, w, h);
+		Glass.fill(g, px, py, w, h, h / 2f, Anim.white(a * (0.07f + 0.08f * hv)));
+		Glass.stroke(g, px, py, w, h, h / 2f, Anim.white(a * (0.14f + 0.2f * hv)));
+		Ui.text(g, c, px + 11, py + 7, Anim.white(a * (0.8f + 0.2f * hv)));
+		hit(px, py, w, h, run);
+		return w;
+	}
+
+	/** Another account: its skin has to be looked up again. */
+	public static void forget() {
+		profile = null;
 	}
 
 	// ---- Share ----

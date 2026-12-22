@@ -46,9 +46,18 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("rest", this::rest);
 		scenes.put("hud", this::hud);
 		scenes.put("spotify", this::spotify);
+		scenes.put("switches", this::switches);
+		scenes.put("low", this::low);
+		scenes.put("potato", this::potato);
+		scenes.put("savings", this::savings);
+		scenes.put("packs", this::packs);
+		scenes.put("pie", this::pie);
+		scenes.put("preview", this::preview);
+		scenes.put("chat", this::chat);
 		scenes.put("fx", this::fx);
 		scenes.put("tweaks", this::tweaks);
 		scenes.put("speed", this::speed);
+		scenes.put("fire", this::fire);
 		try {
 			Class.forName("dev.nyxclient.test.PlusScenes").getDeclaredConstructor(Scenes.class, Map.class).newInstance(this, scenes);
 		} catch (ClassNotFoundException e) {
@@ -81,6 +90,36 @@ public final class Scenes implements FabricClientGameTest {
 			}
 			closeScreen();
 		}
+		if (List.of(only.split(",")).contains("lag")) {
+			try (TestSingleplayerContext w = c.worldBuilder().create()) {
+				world = w;
+				w.getConnection().waitForChunksRender();
+				lag();
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
+		}
+		if (List.of(only.split(",")).contains("leave")) {
+			// The same kind of world twice: how long leaving takes with and without the lighter packing.
+			for (boolean on : new boolean[] {false, true}) {
+				client(mc -> Modules.QUICK_SAVE.set(on));
+				net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
+				long start;
+				try (var world = c.worldBuilder().setUseConsistentSettings(false).adjustSettings(s -> s.setSeed("nyx")).create()) {
+					client(mc -> mc.options.renderDistance().set(16));
+					c.waitTicks(400);
+					world.getServer().runCommand("setworldspawn 0 100 0");
+					world.getServer().runCommand("setblock 0 200 0 gold_block");
+					save = world.getWorldSave();
+					start = System.nanoTime();
+				}
+				System.out.println("LEAVE quick=" + on + " " + (System.nanoTime() - start) / 1000000 + "ms");
+				try (var again = save.open()) {
+					check(again.getServer().computeOnServer(s -> s.overworld().getBlockState(new net.minecraft.core.BlockPos(0, 200, 0)).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK)), "saved world lost a block");
+				}
+			}
+			System.out.println("SCENE ok leave");
+		}
 		vanillaTitle();
 		if (only.isEmpty() || List.of(only.split(",")).contains("server")) {
 			try {
@@ -97,6 +136,18 @@ public final class Scenes implements FabricClientGameTest {
 				System.out.println("SCENE FAILED server");
 				t.printStackTrace(System.out);
 				c.takeScreenshot("failed-server");
+			}
+			vanillaTitle();
+		}
+		if (only.isEmpty() || List.of(only.split(",")).contains("account")) {
+			try {
+				account();
+				System.out.println("SCENE ok account");
+			} catch (Throwable t) {
+				failed.append("account: ").append(t.getMessage());
+				System.out.println("SCENE FAILED account");
+				t.printStackTrace(System.out);
+				c.takeScreenshot("failed-account");
 			}
 			vanillaTitle();
 		}
@@ -140,8 +191,12 @@ public final class Scenes implements FabricClientGameTest {
 	}
 
 	private void fresh() {
+		client(mc -> {
+			if (mc.player.isDeadOrDying()) mc.player.respawn();
+		});
+		c.waitTicks(5);
 		closeScreen();
-		cmd("gamemode survival @s", "clear @s", "kill @e[type=!player]", "fill -8 -60 -8 8 -50 8 air", "tp @s 0.5 -60 0.5 0 0", "effect clear @s");
+		cmd("gamemode survival @s", "clear @s", "kill @e[type=!player]", "fill -8 -60 -8 8 -50 8 air", "tp @s 0.5 -60 0.5 0 0", "effect clear @s", "effect give @s instant_health 1 10", "effect give @s saturation 1 10");
 	}
 
 	void check(boolean ok, String what) {
@@ -344,6 +399,411 @@ public final class Scenes implements FabricClientGameTest {
 
 	private static dev.nyxclient.ui.Player.Track song() {
 		return dev.nyxclient.ui.Player.track();
+	}
+
+	private String screenName() {
+		return c.computeOnClient(mc -> mc.gui.screen() == null ? "none" : mc.gui.screen().getClass().getSimpleName());
+	}
+
+	private void open(java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> s) {
+		client(mc -> mc.gui.setScreen(s.get()));
+		c.waitTicks(10);
+	}
+
+	/** Every replaced screen has a switch, and off is Minecraft's own. */
+	private void switches() {
+		cmd("time set noon", "tp @s 0.5 -60 0.5 0 0", "item replace entity @s hotbar.0 with diamond_sword", "item replace entity @s hotbar.4 with golden_apple 12", "damage @s 6");
+		java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> pause = () -> new net.minecraft.client.gui.screens.PauseScreen(true),
+			worlds = () -> new net.minecraft.client.gui.screens.worldselection.SelectWorldScreen(null),
+			servers = () -> new net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen(null);
+		var parts = List.of(Modules.MENU_PAUSE, Modules.MENU_WORLDS, Modules.MENU_SERVERS);
+		var screens = List.of(pause, worlds, servers);
+		var ours = List.of("NyxPauseScreen", "NyxWorldScreen", "NyxServerScreen");
+		for (int i = 0; i < 3; i++) {
+			var part = parts.get(i);
+			open(screens.get(i));
+			check(screenName().equals(ours.get(i)), "on: " + screenName());
+			closeScreen();
+			client(mc -> part.set(false));
+			open(screens.get(i));
+			check(!screenName().startsWith("Nyx"), "off: " + screenName());
+			c.takeScreenshot("switch-off-" + ours.get(i));
+			closeScreen();
+			client(mc -> part.set(true));
+		}
+		open(() -> new net.minecraft.client.gui.screens.options.OptionsScreen(null, Minecraft.getInstance().options));
+		c.takeScreenshot("switch-options-nyx");
+		client(mc -> Modules.FONT_MENUS.set(false));
+		c.waitTicks(3);
+		c.takeScreenshot("switch-options-pixel");
+		client(mc -> Modules.MENU_OTHER.set(false));
+		c.waitTicks(3);
+		c.takeScreenshot("switch-options-off");
+		closeScreen();
+		client(mc -> mc.gui.setScreen(new InventoryScreen(mc.player)));
+		c.waitTicks(10);
+		c.takeScreenshot("switch-inventory-pixel");
+		client(mc -> {
+			Modules.MENU_OTHER.set(true);
+			Modules.FONT_MENUS.set(true);
+		});
+		for (int i = 0; i < 4; i++) {
+			int n = i;
+			client(mc -> {
+				Modules.INV_PANEL.set(Modules.INV_PANEL.options.get(n));
+				Modules.INV_SLOTS.set(Modules.INV_SLOTS.options.get(n));
+			});
+			c.waitTicks(3);
+			c.takeScreenshot("switch-inventory-" + n);
+		}
+		client(mc -> Modules.INVENTORY.setEnabled(false));
+		c.waitTicks(3);
+		c.takeScreenshot("switch-inventory-off");
+		closeScreen();
+		client(mc -> {
+			Modules.INVENTORY.setEnabled(true);
+			Modules.INV_PANEL.set("Dark");
+			Modules.INV_SLOTS.set("Rounded");
+			mc.player.getInventory().setSelectedSlot(4);
+		});
+		for (int i = 0; i < 5; i++) {
+			int n = i;
+			client(mc -> {
+				Modules.HOTBAR_STYLE.set(Modules.HOTBAR_STYLE.options.get(n));
+				Modules.HOTBAR_SELECT.set(Modules.HOTBAR_SELECT.options.get(n % 4));
+				Modules.HOTBAR_MOTION.set(Modules.HOTBAR_MOTION.options.get(n % 4));
+				mc.player.getInventory().setSelectedSlot(n);
+			});
+			c.waitTicks(12);
+			c.takeScreenshot("hotbar-" + n);
+		}
+		client(mc -> Modules.HOTBAR.setEnabled(false));
+		c.waitTicks(3);
+		c.takeScreenshot("hotbar-off");
+		client(mc -> {
+			Modules.HOTBAR.setEnabled(true);
+			Modules.HOTBAR_STYLE.set("Glass");
+			Modules.HOTBAR_SELECT.set("Frame");
+			Modules.HOTBAR_MOTION.set("Glide");
+		});
+		// Animations off: nothing is ever halfway.
+		check(c.computeOnClient(mc -> {
+			Modules.ANIMATIONS.setEnabled(false);
+			float now = new dev.nyxclient.ui.Anim(1f, 0f, dev.nyxclient.ui.Anim.Kind.OPEN).to(1f).get();
+			Modules.ANIMATIONS.setEnabled(true);
+			Modules.ANIM_HOVER.set(false);
+			float hover = new dev.nyxclient.ui.Anim(1f, 0f, dev.nyxclient.ui.Anim.Kind.HOVER).to(1f).get(), open = new dev.nyxclient.ui.Anim(1f, 0f, dev.nyxclient.ui.Anim.Kind.OPEN).to(1f).get();
+			Modules.ANIM_HOVER.set(true);
+			return now == 1f && hover == 1f && open < 0.5f;
+		}), "animation switches");
+		client(mc -> Modules.ANIMATIONS.setEnabled(false));
+		open(pause);
+		check(screenName().equals("NyxPauseScreen"), "pause without animations");
+		client(mc -> mc.gui.screen().onClose());
+		c.waitTicks(3);
+		check(screenName().equals("none"), "pause stays open without animations");
+		client(mc -> Modules.ANIMATIONS.setEnabled(true));
+	}
+
+	private void preview() {
+		client(mc -> Modules.CROSSHAIR.setEnabled(true));
+		for (String style : List.of("Cross", "Circle + dot", "T shape", "Dot")) {
+			client(mc -> {
+				Modules.CROSSHAIR.style.set(style);
+				Modules.CROSSHAIR.thickness.set(style.equals("Cross") ? 2f : 1.25f);
+				mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.CROSSHAIR));
+			});
+			c.waitTicks(12);
+			c.takeScreenshot("preview-" + style.replace(" ", ""));
+		}
+		client(mc -> {
+			Modules.CROSSHAIR.style.set("Circle");
+			mc.gui.setScreen(null);
+		});
+		c.waitTicks(10);
+		c.takeScreenshot("preview-world");
+		client(mc -> {
+			Modules.CROSSHAIR.setEnabled(false);
+			mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.COSMETICS));
+		});
+		c.waitTicks(12);
+		c.takeScreenshot("preview-wear-a");
+		c.waitTicks(90);
+		c.takeScreenshot("preview-wear-b");
+		closeScreen();
+	}
+
+	private boolean loading() {
+		return c.computeOnClient(mc -> mc.gui.overlay() != null);
+	}
+
+	private void loaded() {
+		for (int i = 0; i < 40 && !loading(); i++) c.waitTicks(1);
+		check(loading(), "textures did not load again");
+		for (int i = 0; i < 400 && loading(); i++) c.waitTicks(1);
+		check(!loading(), "textures never finished loading");
+	}
+
+	private void pie() {
+		int own = c.computeOnClient(mc -> mc.options.renderDistance().get());
+		client(mc -> mc.options.renderDistance().set(9));
+		c.waitTicks(60);
+		cmd("setblock 85 -60 -44 ender_chest");
+		client(mc -> Modules.PIE_FINDER.setEnabled(true));
+		try {
+			for (int scan = 0; scan < 6; scan++) {
+				c.waitFor(mc -> Modules.PIE_FINDER.state().startsWith("SCAN"), 200);
+				c.waitTicks(100);
+				if (scan == 0) shot("pie-scan", 1);
+				c.waitFor(mc -> !Modules.PIE_FINDER.state().startsWith("SCAN"), 600);
+				String s = c.computeOnClient(mc -> Modules.PIE_FINDER.state());
+				System.out.println("PIE " + c.computeOnClient(mc -> mc.player.chunkPosition()) + " " + s);
+				check(s.contains("[5, -3]"), "lost it: " + s);
+				shot("pie-" + scan, 10);
+				if (s.startsWith("DONE")) return;
+				check(s.startsWith("WALK"), s);
+				String[] to = s.substring(s.lastIndexOf('[') + 1, s.lastIndexOf(']')).split(", ");
+				cmd("tp @s " + (Integer.parseInt(to[0]) * 16 + 8) + " -60 " + (Integer.parseInt(to[1]) * 16 + 8));
+				c.waitTicks(20);
+			}
+			check(false, "not found in six scans");
+		} finally {
+			client(mc -> {
+				Modules.PIE_FINDER.setEnabled(false);
+				mc.options.renderDistance().set(own);
+			});
+			cmd("setblock 85 -60 -44 air", "tp @s 0.5 -60 0.5");
+			c.waitTicks(40);
+		}
+	}
+
+	private void potato() {
+		cmd("fill ~-6 ~ ~6 ~6 ~5 ~9 oak_planks");
+		cmd("fill ~-5 ~1 ~6 ~-3 ~3 ~6 glass");
+		cmd("fill ~-1 ~ ~5 ~1 ~3 ~7 diamond_ore");
+		cmd("fill ~3 ~ ~4 ~5 ~3 ~7 oak_leaves[persistent=true]");
+		cmd("setblock ~-4 ~ ~4 poppy");
+		client(mc -> mc.player.setYRot(0));
+		shot("potato-off", 20);
+		client(mc -> Modules.POTATO.setEnabled(true));
+		for (String q : List.of("8 pixels", "4 pixels", "2 pixels", "One color")) {
+			client(mc -> Modules.POTATO_BLOCKS.set(q));
+			loaded();
+			shot("potato-" + q.replace(" ", ""), 15);
+		}
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui()));
+		c.waitTicks(3);
+		c.takeScreenshot("potato-menu");
+		client(mc -> {
+			Modules.POTATO.setEnabled(false);
+			mc.gui.setScreen(null);
+		});
+		loaded();
+		cmd("fill ~-8 ~ ~3 ~8 ~6 ~10 air");
+	}
+
+	private void fire() {
+		cmd("gamerule fire_spread_radius_around_player 0", "fill ~-4 ~-1 ~3 ~-1 ~-1 ~5 netherrack", "fill ~1 ~-1 ~3 ~4 ~-1 ~5 soul_sand", "fill ~-4 ~ ~3 ~-1 ~ ~5 fire", "fill ~1 ~ ~3 ~4 ~ ~5 soul_fire");
+		client(mc -> mc.player.setYRot(0));
+		shot("fire-off", 20);
+		check(flames() > 1.2f, "flames are not Minecraft's");
+		client(mc -> Modules.LOW_FIRE.setEnabled(true));
+		for (String q : List.of("Half", "Low", "Flat", "Normal")) {
+			client(mc -> Modules.FIRE_BLOCKS.set(q));
+			shot("fire-" + q, 20);
+			float high = flames();
+			check(q.equals("Normal") ? high > 1.2f : high < 0.75f, q + " flames are " + high + " high");
+		}
+		client(mc -> {
+			Modules.LOW_FIRE.setEnabled(false);
+			Modules.FIRE_BLOCKS.set("Low");
+			Modules.POTATO.setEnabled(true);
+		});
+		for (String q : List.of("8 pixels", "4 pixels", "2 pixels", "One color")) {
+			client(mc -> Modules.POTATO_BLOCKS.set(q));
+			loaded();
+			shot("fire-potato-" + q.replace(" ", ""), 15);
+		}
+		check(flames() < 0.5f, "Potato Mode leaves the flames high");
+		client(mc -> Modules.POTATO.setEnabled(false));
+		loaded();
+		c.waitTicks(5);
+		check(flames() > 1.2f, "flames stay low after switching off");
+		cmd("fill ~-4 ~ ~3 ~4 ~ ~5 air", "fill ~-4 ~-1 ~3 ~4 ~-1 ~5 grass_block");
+	}
+
+	/** The highest point of the fire model as the game draws it now, in blocks. */
+	private float flames() {
+		return c.computeOnClient(mc -> {
+			var state = net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState();
+			var parts = new java.util.ArrayList<net.minecraft.client.renderer.block.dispatch.BlockStateModelPart>();
+			mc.getModelManager().getBlockStateModelSet().get(state).collectParts(net.minecraft.util.RandomSource.create(0), parts);
+			float high = 0;
+			for (var p : parts) for (var q : p.getQuads(null)) for (int i = 0; i < 4; i++) high = Math.max(high, q.position(i).y());
+			return high;
+		});
+	}
+
+	private void savings() {
+		client(mc -> Modules.PERFORMANCE.setEnabled(true));
+		cmd("fill ~-6 ~ ~12 ~6 ~5 ~12 stone");
+		cmd("summon pig ~ ~ ~16 {NoAI:1b,Tags:[\"nyx\"]}");
+		cmd("setblock ~2 ~ ~16 chest");
+		c.waitTicks(20);
+		check(pig(true), "pig behind the wall is still drawn");
+		check(c.computeOnClient(mc -> dev.nyxclient.ui.Savings.hidden(mc.player.blockPosition().offset(2, 0, 16))), "chest behind the wall is still drawn");
+		cmd("fill ~-6 ~ ~12 ~6 ~5 ~12 air");
+		c.waitTicks(10);
+		check(pig(false), "pig in the open is hidden");
+		check(!c.computeOnClient(mc -> dev.nyxclient.ui.Savings.hidden(mc.player.blockPosition().offset(2, 0, 16))), "chest in the open is hidden");
+		var lamp = net.minecraft.world.level.block.Blocks.REDSTONE_LAMP.defaultBlockState();
+		var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+		check(c.computeOnClient(mc -> dev.nyxclient.ui.Savings.later(mc.player.blockPosition().offset(60, 0, 0), lamp, lamp)), "far lamp redrawn at once");
+		check(!c.computeOnClient(mc -> dev.nyxclient.ui.Savings.later(mc.player.blockPosition().offset(5, 0, 0), lamp, lamp)), "near lamp waits");
+		check(!c.computeOnClient(mc -> dev.nyxclient.ui.Savings.later(mc.player.blockPosition().offset(60, 0, 0), stone, stone)), "plain block waits");
+		// A far lamp still ends up lit.
+		cmd("fill ~ ~ ~40 ~4 ~4 ~40 redstone_lamp");
+		c.waitTicks(20);
+		cmd("fill ~ ~ ~41 ~4 ~4 ~41 redstone_block");
+		client(mc -> mc.player.setYRot(0));
+		shot("savings-lamps", 30);
+		cmd("fill ~ ~ ~40 ~4 ~4 ~41 air");
+		cmd("setblock ~2 ~ ~16 air");
+		cmd("kill @e[tag=nyx]");
+		client(mc -> Modules.PERFORMANCE.setEnabled(false));
+	}
+
+	private boolean pig(boolean hidden) {
+		return c.computeOnClient(mc -> {
+			for (var e : mc.level.entitiesForRendering()) if (e instanceof net.minecraft.world.entity.animal.pig.Pig) return dev.nyxclient.ui.Savings.hidden(e) == hidden;
+			return false;
+		});
+	}
+
+	/** A server's textures survive leaving, are not loaded twice, and go once another world does not want them. */
+	private void packs() {
+		try {
+			var bytes = new java.io.ByteArrayOutputStream();
+			try (var zip = new java.util.zip.ZipOutputStream(bytes)) {
+				zip.putNextEntry(new java.util.zip.ZipEntry("pack.mcmeta"));
+				zip.write("{\"pack\":{\"description\":\"test\",\"min_format\":1,\"max_format\":9999,\"pack_format\":15,\"supported_formats\":[15,9999]}}".getBytes());
+				zip.closeEntry();
+			}
+			byte[] data = bytes.toByteArray();
+			String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-1").digest(data));
+			var http = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+			http.createContext("/", x -> {
+				x.sendResponseHeaders(200, data.length);
+				x.getResponseBody().write(data);
+				x.close();
+			});
+			http.start();
+			try {
+				var url = java.net.URI.create("http://127.0.0.1:" + http.getAddress().getPort() + "/p.zip").toURL();
+				var id = java.util.UUID.randomUUID();
+				Runnable push = () -> client(mc -> {
+					mc.getDownloadedPackSource().allowServerPacks();
+					mc.getDownloadedPackSource().pushPack(id, url, hash);
+				});
+				push.run();
+				loaded();
+				client(mc -> mc.getDownloadedPackSource().cleanupAfterDisconnect());
+				c.waitTicks(20);
+				check(!loading(), "leaving loads all textures");
+				push.run();
+				c.waitTicks(20);
+				check(!loading(), "coming back loads all textures");
+				client(mc -> mc.getDownloadedPackSource().cleanupAfterDisconnect());
+				client(mc -> dev.nyxclient.ui.KeptPacks.settle());
+				loaded();
+			} finally {
+				http.stop(0);
+			}
+		} catch (java.io.IOException | java.security.GeneralSecurityException e) {
+			throw new AssertionError(e);
+		}
+	}
+
+	private void low() {
+		cmd("time set noon", "tp @s 0.5 -60 0.5 0 0", "item replace entity @s weapon.mainhand with totem_of_undying", "item replace entity @s weapon.offhand with shield");
+		for (boolean on : new boolean[] {false, true}) {
+			client(mc -> {
+				Modules.LOW_TOTEM.setEnabled(on);
+				Modules.LOW_SHIELD.setEnabled(on);
+				Modules.LOW_POP.setEnabled(on);
+			});
+			c.waitTicks(20);
+			c.takeScreenshot("low-held-" + on);
+			c.getInput().holdKey(o -> o.keyUse);
+			c.waitTicks(10);
+			c.takeScreenshot("low-blocking-" + on);
+			c.getInput().releaseKey(o -> o.keyUse);
+			cmd("item replace entity @s weapon.mainhand with totem_of_undying");
+			client(mc -> mc.player.displayItemActivation(new ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING)));
+			c.waitTicks(17);
+			c.takeScreenshot("low-pop-" + on);
+			c.waitTicks(30);
+		}
+		client(mc -> List.of(Modules.LOW_TOTEM, Modules.LOW_SHIELD, Modules.LOW_POP).forEach(m -> m.setEnabled(false)));
+	}
+
+	private void openChat(String typed) {
+		client(mc -> mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen(typed, false)));
+		c.waitTicks(15);
+	}
+
+	private void chatPicture(String name) {
+		client(mc -> mc.gui.hud.getChat().clearMessages(true));
+		cmd("tellraw @s {text:\"Hello Steve 123\",color:aqua}", "tellraw @s \"Same\"", "tellraw @s \"Same\"");
+		c.waitTicks(10);
+		openChat("some words");
+		c.takeScreenshot("chat-" + name);
+		closeScreen();
+		openChat("/gamem");
+		c.takeScreenshot("chat-" + name + "-command");
+		closeScreen();
+	}
+
+	private String chatLines() {
+		return c.computeOnClient(mc -> String.join("|", ((dev.nyxclient.mixin.ChatAccess) mc.gui.hud.getChat()).nyx$all().stream().map(m -> m.content().getString()).toList()));
+	}
+
+	private void chat() {
+		cmd("time set noon");
+		chatPicture("nyx");
+		check(chatLines().matches("\\d\\d:\\d\\d  Same  x2\\|.*"), "times and repeats: " + chatLines());
+		check("2+2 = 4".equals(c.computeOnClient(mc -> dev.nyxclient.ui.ChatExtras.answer("=2+2"))), "calculator");
+		// A tab that hides lines must not outlive the tabs.
+		openChat("");
+		double[] at = c.computeOnClient(mc -> new double[] {45.0 * mc.getWindow().getGuiScale(), (mc.getWindow().getGuiScaledHeight() - 24.0) * mc.getWindow().getGuiScale()});
+		c.getInput().setCursorPos(at[0], at[1]);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
+		c.waitTicks(2);
+		int hidden = c.computeOnClient(mc -> ((dev.nyxclient.mixin.ChatAccess) mc.gui.hud.getChat()).nyx$lines().size());
+		check(hidden == 0, "the Players tab should hide these, it shows " + hidden);
+		closeScreen();
+		client(mc -> Modules.CHAT.setEnabled(false));
+		c.waitTicks(3);
+		check(c.computeOnClient(mc -> ((dev.nyxclient.mixin.ChatAccess) mc.gui.hud.getChat()).nyx$lines().size()) == 2, "lines stay hidden");
+		check(c.computeOnClient(mc -> dev.nyxclient.ui.ChatExtras.answer("=2+2")) == null, "calculator still on");
+		chatPicture("vanilla");
+		check(chatLines().equals("Same|Same|Hello Steve 123"), "not vanilla: " + chatLines());
+		client(mc -> {
+			Modules.CHAT.setEnabled(true);
+			Modules.CHAT_LOOK.set(false);
+		});
+		chatPicture("no-look");
+		client(mc -> {
+			Modules.CHAT_LOOK.set(true);
+			Modules.CHAT_FONT.set(false);
+			Modules.CHAT_MOVE.set(false);
+			Modules.CHAT_TIME.set(false);
+			Modules.CHAT_TABS.set(false);
+			Modules.CHAT_STACK.set(false);
+		});
+		chatPicture("no-font");
+		check(chatLines().equals("Same|Same|Hello Steve 123"), "parts still on: " + chatLines());
+		client(mc -> List.of(Modules.CHAT_FONT, Modules.CHAT_MOVE, Modules.CHAT_TIME, Modules.CHAT_TABS, Modules.CHAT_STACK).forEach(t -> t.set(true)));
 	}
 
 	/** Needs Spotify with a song in it; its buttons are only tried on the silent "Nyx test" songs, never on somebody's music. */
@@ -623,6 +1083,21 @@ public final class Scenes implements FabricClientGameTest {
 	}
 
 	private void profiles() {
+		// Saved on another thread: it still has to arrive.
+		client(mc -> {
+			Modules.MOTE_COUNT.set(340f);
+			dev.nyxclient.module.Config.markDirty();
+			dev.nyxclient.module.Config.saveIfDirty();
+			dev.nyxclient.Stats.save();
+		});
+		c.waitTicks(20);
+		var saved = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nyxclient");
+		try {
+			check(java.nio.file.Files.readString(saved.resolve("config.json")).contains("340"), "the settings were not saved");
+			check(java.nio.file.Files.readString(saved.resolve("stats.json")).contains("launches"), "the stats were not saved");
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
 		client(mc -> {
 			Modules.PROFILES.setEnabled(true);
 			Modules.FULLBRIGHT.setEnabled(false);
@@ -1126,6 +1601,78 @@ public final class Scenes implements FabricClientGameTest {
 		});
 	}
 
+	/** A busy server lobby with the settings in NYX_CONFIG: the usual frame, the worst ones and how much memory each one throws away. */
+	private void lag() throws java.io.IOException {
+		String config = System.getenv("NYX_CONFIG");
+		if (config != null) {
+			var file = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nyxclient/config.json");
+			java.nio.file.Files.createDirectories(file.getParent());
+			java.nio.file.Files.copy(java.nio.file.Path.of(config), file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			client(mc -> dev.nyxclient.module.Config.load());
+		}
+		client(mc -> {
+			mc.options.enableVsync().set(false);
+			mc.options.framerateLimit().set(260);
+		});
+		String[] blocks = {"oak_fence[north=true,east=true,south=true,west=true]", "glass_pane[north=true,east=true]", "cobblestone_wall[up=true,north=low,south=tall]", "stone", "oak_stairs"};
+		// One command block's worth: everything rides on one marker per row, so 300 of them take 15 commands.
+		for (int row = 0; row < 15; row++) {
+			StringBuilder ride = new StringBuilder();
+			for (int i = 0; i < 20; i++) {
+				ride.append(i == 0 ? "" : ",").append("{id:block_display,transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],scale:[1f,1f,1f],translation:[").append(i - 10).append("f,0f,0f]},").append(state(blocks[(row + i) % 5])).append('}');
+			}
+			cmd("summon block_display 0 " + (-59 + row / 5) + " " + (6 + row % 5 * 2) + " {Passengers:[" + ride + "]}");
+		}
+		for (int i = 0; i < 12; i++) cmd("summon text_display " + (i - 6) + " -56 8 {billboard:center,text:\"Lobby " + i + "\"}");
+		cmd("give @s stone 640", "give @s iron_sword", "scoreboard objectives add t dummy {text:\"LOBBY\"}", "scoreboard objectives setdisplay sidebar t");
+		for (int i = 0; i < 12; i++) cmd("scoreboard players set r" + i + " t " + i);
+		c.waitTicks(60);
+		for (int i = 0; i < 8; i++) {
+			client(Scenes::awake);
+			frame();
+		}
+		var threads = (com.sun.management.ThreadMXBean) java.lang.management.ManagementFactory.getThreadMXBean();
+		long[] all = new long[250 * 40];
+		long[] bytes = {0};
+		for (int r = 0; r < 40; r++) {
+			int from = r * 250;
+			c.waitTicks(3);
+			client(mc -> {
+				awake(mc);
+				long before = threads.getCurrentThreadAllocatedBytes();
+				for (int i = 0; i < 250; i++) {
+					long a = System.nanoTime();
+					mc.renderFrame(true);
+					all[from + i] = System.nanoTime() - a;
+				}
+				bytes[0] += threads.getCurrentThreadAllocatedBytes() - before;
+			});
+		}
+		c.takeScreenshot("lag");
+		java.util.Arrays.sort(all);
+		System.out.printf("SCENE lag: usual %.2f ms, 1 in 100 %.2f, 1 in 1000 %.2f, worst %.2f %.2f %.2f, %d KB a frame%n", all[all.length / 2] / 1e6, all[all.length * 99 / 100] / 1e6,
+			all[all.length * 999 / 1000] / 1e6, all[all.length - 3] / 1e6, all[all.length - 2] / 1e6, all[all.length - 1] / 1e6, bytes[0] / all.length / 1024);
+	}
+
+	/** The test's window is never in front and nobody touches the keys: both would slow the frames down on purpose. */
+	private static void awake(net.minecraft.client.Minecraft mc) {
+		try {
+			var focused = com.mojang.blaze3d.platform.Window.class.getDeclaredField("focused");
+			focused.setAccessible(true);
+			focused.set(mc.getWindow(), true);
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+		mc.getFramerateLimitTracker().onInputReceived();
+	}
+
+	/** oak_fence[north=true] as a command writes it inside {}. */
+	private static String state(String block) {
+		int at = block.indexOf('[');
+		if (at < 0) return "block_state:{id:\"" + block + "\"}";
+		return "block_state:{id:\"" + block.substring(0, at) + "\",properties:{" + block.substring(at + 1, block.length() - 1).replace("=", ":\"").replace(",", "\",") + "\"}}";
+	}
+
 	private void speed() {
 		boolean vsync = c.computeOnClient(mc -> mc.options.enableVsync().get());
 		client(mc -> {
@@ -1145,9 +1692,9 @@ public final class Scenes implements FabricClientGameTest {
 		for (int i = 0; i < 3; i++) frame();
 		double full = frame();
 		c.takeScreenshot("speed");
-		client(mc -> Modules.INTERFACE.font.set(false));
+		client(mc -> Modules.FONT.setEnabled(false));
 		double vanillaFont = frame();
-		client(mc -> Modules.INTERFACE.font.set(true));
+		client(mc -> Modules.FONT.setEnabled(true));
 		System.out.printf("SCENE speed: empty %.2f ms, everything on %.2f ms, with vanilla font %.2f ms%n", empty, full, vanillaFont);
 		client(mc -> mc.options.enableVsync().set(vsync));
 		cmd("scoreboard objectives remove t");
@@ -1183,6 +1730,90 @@ public final class Scenes implements FabricClientGameTest {
 		}
 		c.getInput().releaseMouse(1);
 		c.waitTicks(10);
+	}
+
+	/** Against a stand-in for Microsoft, Xbox and Minecraft: nobody signs in for real here. */
+	private void account() throws Exception {
+		var dir = java.nio.file.Files.createTempDirectory("nyx-accounts");
+		String a = "11111111111111111111111111111111", b = "22222222222222222222222222222222", n = "33333333333333333333333333333333";
+		java.nio.file.Files.writeString(dir.resolve("settings.json"), "{\"client_id\":\"test\",\"accounts\":[" +
+			"{\"uuid\":\"" + a + "\",\"name\":\"Fresh\",\"access_token\":\"ta\",\"refresh_token\":\"ra\",\"xuid\":\"1\",\"expires_at\":9999999999}," +
+			"{\"uuid\":\"" + b + "\",\"name\":\"Stale\",\"access_token\":\"tb\",\"refresh_token\":\"rb\",\"xuid\":\"2\",\"expires_at\":5}]}");
+		var polls = new java.util.concurrent.atomic.AtomicInteger();
+		var last = new java.util.concurrent.atomic.AtomicReference<>("");
+		var http = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+		http.createContext("/", x -> {
+			String in = new String(x.getRequestBody().readAllBytes()), path = x.getRequestURI().getPath(), out;
+			int status = 200;
+			if (path.endsWith("devicecode")) out = "{\"device_code\":\"dc\",\"user_code\":\"NYXTEST1\",\"verification_uri\":\"http://localhost\",\"interval\":1,\"expires_in\":900}";
+			else if (path.endsWith("token") && in.contains("device_code") && polls.incrementAndGet() < 5) {
+				status = 400;
+				out = "{\"error\":\"authorization_pending\"}";
+			} else if (path.endsWith("token")) {
+				last.set(in.contains("refresh_token=rb") ? "b" : in.contains("device_code") ? "n" : "?");
+				out = "{\"access_token\":\"ms\",\"refresh_token\":\"r2\"}";
+			} else if (path.endsWith("authenticate")) out = "{\"Token\":\"xbl\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"u\"}]}}";
+			else if (path.endsWith("authorize")) out = "{\"Token\":\"xsts\",\"DisplayClaims\":{\"xui\":[{\"uhs\":\"u\",\"xid\":\"77\"}]}}";
+			else if (path.endsWith("login_with_xbox")) out = in.contains("XBL3.0 x=u;xsts") ? "{\"access_token\":\"mc-" + last.get() + "\",\"expires_in\":86400}" : "{}";
+			else out = "{\"id\":\"" + (last.get().equals("b") ? b : n) + "\",\"name\":\"" + (last.get().equals("b") ? "Stale" : "Newcomer") + "\"}";
+			byte[] data = out.getBytes();
+			x.sendResponseHeaders(status, data.length);
+			x.getResponseBody().write(data);
+			x.close();
+		});
+		http.start();
+		String clip = c.computeOnClient(mc -> mc.keyboardHandler.getClipboard());
+		System.setProperty("nyx.launcher", dir.toString());
+		dev.nyxclient.Accounts.route = u -> "http://127.0.0.1:" + http.getAddress().getPort() + java.net.URI.create(u).getPath();
+		try {
+			client(mc -> {
+				dev.nyxclient.Accounts.load();
+				var title = new dev.nyxclient.screen.menu.NyxTitleScreen();
+				mc.gui.setScreen(title);
+				try {
+					var card = title.getClass().getDeclaredField("card");
+					card.setAccessible(true);
+					var tab = dev.nyxclient.ui.ProfileCard.class.getDeclaredField("tab");
+					tab.setAccessible(true);
+					tab.set(card.get(title), 4);
+					((dev.nyxclient.ui.ProfileCard) card.get(title)).open = true;
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+			c.waitTicks(40);
+			c.takeScreenshot("account-list");
+			for (String who : List.of("Fresh", "Stale")) {
+				client(mc -> dev.nyxclient.Accounts.use(dev.nyxclient.Accounts.all().stream().filter(l -> l.name().equals(who)).findFirst().orElseThrow()));
+				c.waitFor(mc -> !dev.nyxclient.Accounts.busy(), 600);
+				check(c.computeOnClient(mc -> mc.getUser().getName()).equals(who), who + ": " + dev.nyxclient.Accounts.status());
+			}
+			check(c.computeOnClient(mc -> mc.getUser().getAccessToken()).equals("mc-b"), "the old token was not renewed");
+			check(c.computeOnClient(mc -> mc.getGameProfile().id().toString()).startsWith("22222222-"), "profile stayed the old one");
+			client(mc -> dev.nyxclient.Accounts.add());
+			c.waitFor(mc -> !dev.nyxclient.Accounts.code().isEmpty(), 200);
+			c.waitTicks(15);
+			c.takeScreenshot("account-code");
+			c.waitFor(mc -> !dev.nyxclient.Accounts.busy(), 600);
+			check(c.computeOnClient(mc -> mc.getUser().getName()).equals("Newcomer"), "not added: " + dev.nyxclient.Accounts.status());
+			String kept = java.nio.file.Files.readString(dir.resolve("game-accounts.json"));
+			check(kept.contains("Newcomer") && kept.contains("mc-b"), "not kept for the launcher");
+			check(c.computeOnClient(mc -> dev.nyxclient.Accounts.others().size()) == 2, "the others are gone from the list");
+			c.waitTicks(20);
+			c.takeScreenshot("account-after");
+		} finally {
+			http.stop(0);
+			dev.nyxclient.Accounts.route = u -> u;
+			System.clearProperty("nyx.launcher");
+			client(mc -> mc.keyboardHandler.setClipboard(clip));
+			for (String f : List.of("settings.json", "game-accounts.json")) java.nio.file.Files.deleteIfExists(dir.resolve(f));
+			java.nio.file.Files.delete(dir);
+		}
+		// A world still opens under the new name.
+		vanillaTitle();
+		try (var w = c.worldBuilder().create()) {
+			check(w.getServer().computeOnServer(s -> s.getPlayerList().getPlayers().getFirst().getGameProfile().name()).equals("Newcomer"), "joined under another name");
+		}
 	}
 
 	private void order() {

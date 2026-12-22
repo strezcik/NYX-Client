@@ -8,6 +8,42 @@ import java.util.List;
 
 public final class Modules {
 	public static final Interface INTERFACE = new Interface();
+	public static final Flag MENUS = new Flag("menus", Category.INTERFACE, "Nyx Menus", "Which screens Nyx replaces; off is Minecraft's own everywhere", true);
+	public static final Setting.Toggle MENU_TITLE = MENUS.toggle("title", "Title screen", true);
+	public static final Setting.Toggle MENU_LOCK = MENUS.toggle("lock", "Lock screen when the game starts", true);
+	public static final Setting.Toggle MENU_WORLDS = MENUS.toggle("worlds", "World list", true);
+	public static final Setting.Toggle MENU_SERVERS = MENUS.toggle("servers", "Server list", true);
+	public static final Setting.Toggle MENU_PAUSE = MENUS.toggle("pause", "Pause menu", true);
+	public static final Setting.Toggle MENU_DEATH = MENUS.toggle("death", "Death screen", true);
+	public static final Setting.Toggle MENU_LOADING = MENUS.toggle("loading", "Loading screens", true);
+	public static final Setting.Toggle MENU_TOASTS = MENUS.toggle("toasts", "Pop-ups in the corner", true);
+	public static final Setting.Toggle MENU_OTHER = MENUS.toggle("other", "Options and every other screen", true);
+	public static final Flag INVENTORY = new Flag("inventory_look", Category.INTERFACE, "Nyx Inventory", "Inventories, chests and crafting; off is Minecraft's own", true);
+	public static final Setting.Choice INV_PANEL = INVENTORY.choice("panel", "Panel", "Dark", "Glass", "Black", "Outline");
+	public static final Setting.Choice INV_SLOTS = INVENTORY.choice("slots", "Slots", "Rounded", "Square", "Lines", "None");
+	public static final Setting.Slider INV_ROUND = INVENTORY.slider("round", "Panel corners", 10, 0, 20, 1, "");
+	public static final Setting.Choice INV_SCROLL = INVENTORY.choice("scroll", "Creative scrolling", "Glide", "Fade", "Instant");
+	public static final Setting.Slider INV_SPEED = INVENTORY.slider("speed", "Scrolling speed", 1f, 0.3f, 3f, 0.1f, "x");
+	public static final Flag ANIMATIONS = new Flag("animations", Category.INTERFACE, "Animations", "What moves; off makes every menu and the HUD instant", true);
+	public static final Setting.Slider ANIM_SPEED = ANIMATIONS.slider("speed", "Speed", 1f, 0.5f, 2f, 0.1f, "x");
+	public static final Setting.Toggle ANIM_OPEN = ANIMATIONS.toggle("open", "Nyx menus opening and closing", true);
+	public static final Setting.Toggle ANIM_SETTLE = ANIMATIONS.toggle("settle", "Minecraft's screens opening", true);
+	public static final Setting.Toggle ANIM_HOVER = ANIMATIONS.toggle("hover", "Buttons and switches", true);
+	public static final Setting.Toggle ANIM_SCROLL = ANIMATIONS.toggle("scroll", "Smooth scrolling", true);
+	public static final Setting.Toggle ANIM_HUD = ANIMATIONS.toggle("hud", "Health bars and HUD", true);
+	public static final Setting.Toggle ANIM_ZOOM = ANIMATIONS.toggle("zoom", "Zooming in and out", true);
+	public static final Flag FONT = new Flag("nyx_font", Category.INTERFACE, "Nyx Font", "Where Nyx's letters replace Minecraft's; chat has its own switch", true);
+	public static final Setting.Toggle FONT_MENUS = FONT.toggle("menus", "Menus and inventories", true);
+	public static final Setting.Toggle FONT_HUD = FONT.toggle("hud", "Titles, item names and the rest of the HUD", true);
+	public static final Setting.Toggle FONT_WORLD = FONT.toggle("world", "Name tags, signs and holograms", true);
+	public static final Flag HOTBAR = new Flag("hotbar_look", Category.HUD, "Nyx Hotbar", "How the hotbar looks and moves; off is Minecraft's own", true);
+	public static final Setting.Toggle HOTBAR_BAR = HOTBAR.toggle("bar", "Nyx hotbar and XP bar", true);
+	public static final Setting.Toggle HOTBAR_HEALTH = HOTBAR.toggle("health", "Health and hunger as bars", true);
+	public static final Setting.Choice HOTBAR_STYLE = HOTBAR.choice("style", "Design", "Glass", "Black", "Outline", "Slots", "None");
+	public static final Setting.Choice HOTBAR_SELECT = HOTBAR.choice("select", "Selected slot", "Frame", "Filled", "Line", "Glow");
+	public static final Setting.Choice HOTBAR_MOTION = HOTBAR.choice("motion", "Changing slots", "Glide", "Stretch", "Fade", "Instant");
+	public static final Setting.Slider HOTBAR_SPEED = HOTBAR.slider("speed", "Speed", 1f, 0.3f, 3f, 0.1f, "x");
+	public static final Setting.Slider HOTBAR_ROUND = HOTBAR.slider("round", "Corners", 7, 0, 11, 1, "");
 	public static final NoHurtCam NO_HURT_CAM = new NoHurtCam();
 	public static final ClearWeather CLEAR_WEATHER = new ClearWeather();
 	public static final ToggleSprint TOGGLE_SPRINT = new ToggleSprint();
@@ -33,13 +69,23 @@ public final class Modules {
 	public static final Setting.Toggle HAND_MAIN = HAND.toggle("main", "Main hand", true);
 	public static final Setting.Toggle HAND_OFF = HAND.toggle("off", "Off hand", true);
 	public static final Setting.Toggle HAND_MIRROR = HAND.toggle("mirror", "Mirror the off hand", true);
-	public static final Setting.Slider SHIELD_Y = HAND.slider("shield", "Lower shield and totem", 0.2f, 0f, 0.5f, 0.05f, "");
 	public static final Setting.Toggle OLD_SWING = HAND.toggle("old_swing", "Swing while using items (1.7 style)", false);
+	public static final Flag LOW_TOTEM = new Flag("low_totem", Category.VISUALS, "Low Totem", "Totems in your hands sit lower and out of your view", false);
+	public static final Setting.Slider TOTEM_LOWER = LOW_TOTEM.slider("lower", "Lower by", 45, 0, 100, 5, "%");
+	public static final Setting.Slider TOTEM_SIZE = LOW_TOTEM.slider("size", "Size", 100, 30, 150, 5, "%");
+	public static final Flag LOW_SHIELD = new Flag("low_shield", Category.VISUALS, "Low Shield", "Your shield sits lower, also while you block", false);
+	public static final Setting.Slider SHIELD_LOWER = LOW_SHIELD.slider("lower", "Lower by", 45, 0, 100, 5, "%");
+	public static final Setting.Slider SHIELD_BLOCKING = LOW_SHIELD.slider("blocking", "Lower by while blocking", 45, 0, 100, 5, "%");
+	public static final Setting.Slider SHIELD_SIZE = LOW_SHIELD.slider("size", "Size", 100, 30, 150, 5, "%");
+	public static final Flag LOW_POP = new Flag("low_totem_pop", Category.VISUALS, "Low Totem Pop", "The totem that flies at you when it saves you, lower and smaller", false);
+	public static final Setting.Slider POP_LOWER = LOW_POP.slider("lower", "Lower by", 60, 0, 100, 5, "%");
+	public static final Setting.Slider POP_SIZE = LOW_POP.slider("size", "Size, 0 hides it", 50, 0, 150, 5, "%");
 	public static final Flag SWING = new Flag("swing_speed", Category.VISUALS, "Swing Speed", "How fast your arm swings on your screen; your hits stay the same", false);
 	public static final Setting.Slider SWING_SPEED = SWING.slider("speed", "Speed", 0.7f, 0.2f, 3f, 0.1f, "x");
-	public static final Flag LOW_FIRE = new Flag("low_fire", Category.VISUALS, "Low Fire", "See where you are going while you burn", false);
+	public static final Flag LOW_FIRE = new Flag("low_fire", Category.VISUALS, "Low Fire", "A smaller fire on your screen and on burning blocks", false);
 	public static final Setting.Slider FIRE_LOWER = LOW_FIRE.slider("lower", "Lower by", 60, 0, 100, 5, "%");
 	public static final Setting.Slider FIRE_ALPHA = LOW_FIRE.slider("alpha", "Strength", 100, 0, 100, 5, "%");
+	public static final Setting.Choice FIRE_BLOCKS = LOW_FIRE.choice("blocks", "Burning blocks", "Low", "Half", "Flat", "Normal");
 	public static final Flag GLINT = new Flag("custom_glint", Category.VISUALS, "Custom Glint", "Another shine for enchanted items and armor", false);
 	public static final Setting.Choice GLINT_STYLE = GLINT.choice("style", "Style", "Silk", "Classic", "Lines", "Stars", "Smoke");
 	public static final Setting.Choice GLINT_COLOR = GLINT.choice("color", "Color", Palette.NAMES);
@@ -49,8 +95,7 @@ public final class Modules {
 	public static final Flag CLEAR_ARMOR = new Flag("armor_transparency", Category.VISUALS, "Armor Transparency", "See players through their armor. Clear armor has no enchantment shine", false);
 	public static final Setting.Slider CLEAR_ARMOR_OWN = CLEAR_ARMOR.slider("own", "Your armor", 50, 0, 100, 5, "%");
 	public static final Setting.Slider CLEAR_ARMOR_OTHERS = CLEAR_ARMOR.slider("others", "Armor of others", 100, 0, 100, 5, "%");
-	public static final Flag TOTEM_POP = new Flag("totem_pop", Category.VISUALS, "Totem Pop", "What it looks and sounds like when a totem saves someone", false);
-	public static final Setting.Slider POP_SIZE = TOTEM_POP.slider("size", "Totem on your screen", 50, 0, 150, 5, "%");
+	public static final Flag TOTEM_POP = new Flag("totem_pop", Category.VISUALS, "Totem Pop", "Particles, ring and sound when a totem saves someone", false);
 	public static final Setting.Slider POP_PARTICLES = TOTEM_POP.slider("particles", "Particles", 60, 0, 200, 10, "%");
 	public static final Setting.Slider POP_PARTICLE_SIZE = TOTEM_POP.slider("particle_size", "Particle size", 1, 0.3f, 2, 0.1f, "x");
 	public static final Setting.Choice POP_COLOR = TOTEM_POP.choice("color", "Particle color", java.util.stream.Stream.concat(java.util.stream.Stream.of("Minecraft's"), java.util.Arrays.stream(Palette.NAMES)).toArray(String[]::new));
@@ -154,7 +199,17 @@ public final class Modules {
 	public static final Setting.Toggle PREVIEW_BOXES = PREVIEWS.toggle("boxes", "Shulker boxes", true);
 	public static final Setting.Toggle PREVIEW_MAPS = PREVIEWS.toggle("maps", "Maps", true);
 	public static final MotionBlur MOTION_BLUR = new MotionBlur();
-	public static final Flag COSMETICS = new Flag("cosmetics", Category.PLAYER, "Cosmetics", "Capes, horns, masks and wings that only you see", false);
+	public static final Flag COSMETICS = new Flag("cosmetics", Category.PLAYER, "Cosmetics", "Capes, horns, masks and wings that only you see", false) {
+		@Override
+		public float previewHeight() {
+			return 132;
+		}
+
+		@Override
+		public void preview(net.minecraft.client.gui.GuiGraphicsExtractor g, float x, float y, float w, float h, float a) {
+			dev.nyxclient.ui.Cosmetics.preview(g, x, y, w, h, a);
+		}
+	};
 	public static final Setting.Choice CAPE = COSMETICS.choice("cape", "Cape", "Smoke", "Black sun", "Black hole", "Starfall", "Storm", "Liquid", "Contours", "Moon", "White moon", "Eclipse", "Lines", "Stars", "Off");
 	public static final Setting.Choice HEAD_WEAR = COSMETICS.choice("head", "Head", "Halo", "Demon horns", "Devil horns", "Ram horns", "Spiked crown", "Off");
 	public static final Setting.Choice HEAD_LOOK = COSMETICS.choice("head_look", "Head look", "White", "Black", "Clear");
@@ -162,7 +217,10 @@ public final class Modules {
 	public static final Setting.Choice FACE_LOOK = COSMETICS.choice("face_look", "Face look", "Black", "White", "Clear");
 	public static final Setting.Choice WING_STYLE = COSMETICS.choice("wing_style", "Wings", "Angel", "Dragon", "Off");
 	public static final Setting.Choice WING_LOOK = COSMETICS.choice("wing_look", "Wing look", "White", "Black", "Clear");
-	public static final Flag CHAT = new Flag("better_chat", Category.INTERFACE, "Better Chat", "Times, repeats, highlights, tabs and copying", true);
+	public static final Flag CHAT = new Flag("better_chat", Category.INTERFACE, "Nyx Chat", "Nyx's look, times, tabs, highlights and more; off is Minecraft's own chat", true);
+	public static final Setting.Toggle CHAT_LOOK = CHAT.toggle("look", "Nyx look", true);
+	public static final Setting.Toggle CHAT_FONT = CHAT.toggle("font", "Nyx font", true);
+	public static final Setting.Toggle CHAT_MOVE = CHAT.toggle("move", "Animations", true);
 	public static final Setting.Toggle CHAT_TIME = CHAT.toggle("time", "Show the time", true);
 	public static final Setting.Toggle CHAT_STACK = CHAT.toggle("stack", "Join repeated messages", true);
 	public static final Setting.Toggle CHAT_HISTORY = CHAT.toggle("history", "Long history", true);
@@ -171,7 +229,7 @@ public final class Modules {
 	public static final Setting.Toggle CHAT_NAME = CHAT.toggle("name", "Highlight your name", true);
 	public static final Setting.Text CHAT_WORDS = CHAT.text("words", "Highlight words", "", "Words, with commas", 400);
 	public static final Setting.Toggle CHAT_SOUND = CHAT.toggle("sound", "Sound for highlights", true);
-	public static final Flag CALC = new Flag("calculator", Category.INTERFACE, "Chat Calculator", "Type =2+2, =nether or =overworld 100 200 in chat", true);
+	public static final Setting.Toggle CHAT_CALC = CHAT.toggle("calculator", "Calculator: =2+2, =nether, =overworld", true);
 	public static final Flag AUTO_GG = new Flag("auto_gg", Category.PLAYER, "Auto GG", "Says gg when a game ends", false);
 	public static final Setting.Text GG_TEXT = AUTO_GG.text("text", "Message", "gg", "gg", 100);
 	public static final Setting.Slider GG_DELAY = AUTO_GG.slider("delay", "Wait first", 1f, 0f, 5f, 0.25f, " s");
@@ -185,6 +243,22 @@ public final class Modules {
 	public static final Flag PERFORMANCE = new Flag("performance", Category.WORLD, "Performance", "Saves work you don't see", false);
 	public static final Setting.Slider BACKGROUND_FPS = PERFORMANCE.slider("background", "FPS in the background", 30, 5, 120, 5, "");
 	public static final Setting.Slider ENTITY_DISTANCE = PERFORMANCE.slider("entities", "Show mobs and items up to", 64, 16, 160, 8, " blocks");
+	public static final Setting.Toggle PERF_LEAVES = PERFORMANCE.toggle("leaves", "Skip faces inside trees", true);
+	public static final Setting.Toggle PERF_HIDDEN = PERFORMANCE.toggle("hidden", "Skip mobs and chests behind walls", true);
+	public static final Setting.Toggle PERF_REDSTONE = PERFORMANCE.toggle("redstone", "Far redstone redraws less often", true);
+	public static final Setting.Slider PERF_PISTONS = PERFORMANCE.slider("pistons", "Piston movement up to", 32, 0, 68, 4, " blocks");
+	public static final Flag QUICK = new Flag("quick", Category.WORLD, "Quick Start and Leave", "Less waiting when the game starts and when you leave", true);
+	public static final Setting.Toggle QUICK_START = QUICK.toggle("start", "Menu right after loading", true);
+	public static final Setting.Toggle QUICK_PACK = QUICK.toggle("pack", "Keep a server's textures until the next world", true);
+	public static final Setting.Toggle QUICK_SAVE = QUICK.toggle("save", "Save worlds faster (files a little bigger)", true);
+	public static final Flag POTATO = new Flag("potato", Category.WORLD, "Potato Mode", "Less detail for slow computers", false);
+	public static final Setting.Choice POTATO_BLOCKS = POTATO.choice("blocks", "Block textures", "8 pixels", "Original", "4 pixels", "2 pixels", "One color");
+	public static final Setting.Toggle POTATO_FIRE = POTATO.toggle("fire", "Low burning blocks", true);
+	public static final Setting.Toggle POTATO_MENUS = POTATO.toggle("menus", "Simple Nyx menus: no blur, no glow", true);
+	public static final Setting.Toggle POTATO_STILL = POTATO.toggle("still", "No Nyx animations", true);
+	public static final Flag FAST_CRYSTALS = new Flag("fast_crystals", Category.CAREFUL, "Fast Crystals", "A crystal you hit is gone at once, without waiting for the server", false);
+	public static final Flag FAST_ANCHORS = new Flag("fast_anchors", Category.CAREFUL, "Fast Anchors", "An anchor you blow up is gone at once, without waiting for the server", false);
+	public static final PieFinder PIE_FINDER = new PieFinder();
 	public static final Flag SMOOTH_F5 = new Flag("smooth_f5", Category.VISUALS, "Smooth Camera", "The camera glides between views: F5, freelook and freecam", true);
 	public static final Setting.Slider CAMERA_TIME = SMOOTH_F5.slider("time", "Duration", 0.4f, 0.1f, 1.2f, 0.05f, " s");
 	public static final Flag ITEM_LOCK = new Flag("item_lock", Category.PLAYER, "Item Lock", "Locked items can't be dropped by accident", true);
@@ -214,13 +288,13 @@ public final class Modules {
 	public static final boolean PLUS;
 	private static final List<Module> ALL;
 
-	private static final List<Module> BASE = List.of(INTERFACE, NO_HURT_CAM, CLEAR_WEATHER, TOGGLE_SPRINT,
+	private static final List<Module> BASE = List.of(INTERFACE, MENUS, INVENTORY, ANIMATIONS, FONT, HOTBAR, NO_HURT_CAM, CLEAR_WEATHER, TOGGLE_SPRINT,
 		new Keystrokes(), new Cps(), new Fps(), new Ping(), new Tps(), new Coordinates(), COMPASS, new Armor(), new HeldItem(),
 		EFFECTS, new Clock(), new Speed(), new Combat(), new Session(), new Server(), new Address(), new Target(), new Bag(), new Watermark(), SPOTIFY, SCOREBOARD, BOSS_BAR, TAB_LIST,
-		ZOOM, FREELOOK, new Snaplook(), CROSSHAIR, OVERLAYS, LOW_FIRE, HAND, SWING, AURA, GLINT, CLEAR_ARMOR, TOTEM_POP, FULLBRIGHT, TIME,
+		ZOOM, FREELOOK, new Snaplook(), CROSSHAIR, OVERLAYS, LOW_FIRE, HAND, LOW_TOTEM, LOW_SHIELD, LOW_POP, SWING, AURA, GLINT, CLEAR_ARMOR, TOTEM_POP, FULLBRIGHT, TIME,
 		TAGS, DAMAGE, HIT_COLOR, OUTLINE, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, HIDE_PLAYERS,
 		new Minimap(), TRAJECTORY, PREVIEWS, MOTION_BLUR, COSMETICS, STREAM_GUARD, NAME_HIDE, SPOOF, ANTI_LEAK, DEBRIS, SATURATION, BLOOM, PUDDLES, MOTES, JUMPS,
-		CHAT, CALC, AUTO_GG, QUICK_TEXTS, FRIENDS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, SMOOTH_F5, new ToggleSneak(),
+		CHAT, AUTO_GG, QUICK_TEXTS, FRIENDS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, QUICK, POTATO, FAST_CRYSTALS, FAST_ANCHORS, PIE_FINDER, SMOOTH_F5, new ToggleSneak(),
 		ITEM_LOCK, SORT, BARS, HOTBAR_SCROLL, PROFILES, PANIC, new ModuleList());
 
 	static {

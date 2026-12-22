@@ -33,7 +33,7 @@ public final class SlotTools {
 		.thenComparingInt(s -> BuiltInRegistries.ITEM.getId(s.getItem()))
 		.thenComparingInt(s -> -s.getCount())
 		.thenComparingInt(ItemStack::getDamageValue);
-	private static final Anim HOVER = new Anim(14f, 0f);
+	private static final Anim HOVER = new Anim(14f, 0f, Anim.Kind.HOVER);
 
 	private static @Nullable AbstractContainerMenu sorting;
 	private static List<Slot> slots = List.of();

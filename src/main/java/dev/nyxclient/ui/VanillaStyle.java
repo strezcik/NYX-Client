@@ -1,5 +1,17 @@
 package dev.nyxclient.ui;
 
+import net.minecraft.client.gui.screens.ProgressScreen;
+import net.minecraft.client.gui.screens.GenericWaitingScreen;
+import net.minecraft.client.gui.screens.GenericMessageScreen;
+import net.minecraft.client.gui.screens.ConnectScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
+import net.minecraft.client.gui.screens.PauseScreen;
+import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
+import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.DeathScreen;
+import dev.nyxclient.module.Setting;
+import dev.nyxclient.module.Module;
 import net.minecraft.client.gui.screens.inventory.AbstractFurnaceScreen;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.client.gui.screens.inventory.SmithingScreen;
@@ -47,9 +59,10 @@ public final class VanillaStyle {
 	public static boolean active;
 	/** True while the hotbar and its decorations are drawing. */
 	public static boolean hud;
-	private static final Anim HOTBAR_X = new Anim(22f, Float.NaN);
+	private static final Anim HOTBAR_X = new Anim(22f, Float.NaN, Anim.Kind.HUD), HOTBAR_TAIL = new Anim(11f, Float.NaN, Anim.Kind.HUD), HOTBAR_FADE = new Anim(16f, 1f, Anim.Kind.HUD);
+	private static float hotbarFrom;
 	/** Creative grid glide after a scroll, in units: rows slide the last step instead of jumping. */
-	public static final Anim CREATIVE_Y = new Anim(14f, 0f);
+	public static final Anim CREATIVE_Y = new Anim(14f, 0f, Anim.Kind.SCROLL);
 
 	/** The container being drawn, when it is one Nyx redraws (its panel is only slots). */
 	private static @org.jspecify.annotations.Nullable AbstractContainerScreen<?> container;
@@ -60,15 +73,31 @@ public final class VanillaStyle {
 	private VanillaStyle() {
 	}
 
-	/** Menus get the Nyx look; chat, books, signs and special-purpose containers keep vanilla's. */
-	public static boolean enabled() {
-		return Modules.INTERFACE.titleScreen.get() && !StreamGuard.clean();
+	/** Whether this part of a module shows; viewers of a guarded stream never see it. */
+	public static boolean on(Module m, Setting.Toggle part) {
+		return m.enabled() && part.get() && !StreamGuard.clean();
+	}
+
+	public static boolean menu(Setting.Toggle part) {
+		return on(Modules.MENUS, part);
+	}
+
+	public static boolean inventory() {
+		return Modules.INVENTORY.enabled() && !StreamGuard.clean();
+	}
+
+	/** Whose letters text made now gets: true Minecraft's, false Nyx's, null outside a screen, where the HUD's switch decides. */
+	public static @org.jspecify.annotations.Nullable Boolean plain;
+
+	public static boolean plain() {
+		return plain != null ? plain : !on(Modules.FONT, Modules.FONT_HUD);
 	}
 
 	public static void begin(Screen screen) {
 		// Every container gets a glass panel; what its art carried (arrows, gauges, frames) is redrawn in containerPanel.
 		container = screen instanceof AbstractContainerScreen<?> c ? c : null;
 		active = styles(screen);
+		plain = !nyx(screen) && !inter(screen);
 	}
 
 	/** A slot of the creative item grid (not the player's inventory shown on the inventory tab). */
@@ -78,13 +107,35 @@ public final class VanillaStyle {
 
 	/** True when the creative screen shows a scrolling item grid that Nyx draws itself. */
 	public static boolean creativeGrid(CreativeModeInventoryScreen s) {
-		return enabled() && s.getMenu() instanceof CreativeModeInventoryScreen.ItemPickerMenu && !s.getMenu().slots.isEmpty() && isGridSlot(s.getMenu().slots.get(0));
+		return inventory() && s.getMenu() instanceof CreativeModeInventoryScreen.ItemPickerMenu && !s.getMenu().slots.isEmpty() && isGridSlot(s.getMenu().slots.get(0));
 	}
 
 	/** Whether Nyx redraws this vanilla screen. */
 	public static boolean styles(@org.jspecify.annotations.Nullable Screen screen) {
-		return screen != null && enabled()
-			&& !screen.getClass().getName().startsWith("dev.nyxclient");
+		if (screen instanceof net.minecraft.client.gui.screens.ChatScreen) return NyxChat.font();
+		return screen != null && !nyx(screen) && switch (screen) {
+			case AbstractContainerScreen<?> s -> inventory();
+			case DeathScreen s -> menu(Modules.MENU_DEATH);
+			case TitleScreen s -> menu(Modules.MENU_TITLE);
+			case SelectWorldScreen s -> menu(Modules.MENU_WORLDS);
+			case JoinMultiplayerScreen s -> menu(Modules.MENU_SERVERS);
+			case PauseScreen s -> menu(Modules.MENU_PAUSE);
+			case LevelLoadingScreen s -> menu(Modules.MENU_LOADING);
+			case ConnectScreen s -> menu(Modules.MENU_LOADING);
+			case GenericMessageScreen s -> menu(Modules.MENU_LOADING);
+			case GenericWaitingScreen s -> menu(Modules.MENU_LOADING);
+			case ProgressScreen s -> menu(Modules.MENU_LOADING);
+			default -> menu(Modules.MENU_OTHER);
+		};
+	}
+
+	private static boolean nyx(Screen screen) {
+		return screen.getClass().getName().startsWith("dev.nyxclient");
+	}
+
+	/** Whether this vanilla screen's text is in Inter. */
+	public static boolean inter(@org.jspecify.annotations.Nullable Screen screen) {
+		return styles(screen) && (screen instanceof net.minecraft.client.gui.screens.ChatScreen || on(Modules.FONT, Modules.FONT_MENUS));
 	}
 
 	/** Above 0 while a text box lays out its text: widths are then Inter's, so the caret sits where the letters are drawn. */
@@ -97,7 +148,7 @@ public final class VanillaStyle {
 	}
 
 	private static @org.jspecify.annotations.Nullable Screen settling;
-	private static final Anim SETTLE = new Anim(14f, 1f);
+	private static final Anim SETTLE = new Anim(14f, 1f, Anim.Kind.SETTLE);
 
 	/** A new screen eases into place from slightly larger, and out of the night sky outside a world. */
 	public static void settle(GuiGraphicsExtractor g, Screen screen) {
@@ -107,7 +158,7 @@ public final class VanillaStyle {
 		}
 		if (screen != settling) {
 			settling = screen;
-			boolean animate = active && Modules.INTERFACE.settle.get() && !(screen instanceof net.minecraft.client.gui.screens.ChatScreen);
+			boolean animate = active && !(screen instanceof net.minecraft.client.gui.screens.ChatScreen);
 			SETTLE.snap(animate ? 0f : 1f).to(1f);
 		}
 		float s = 1f + 0.035f * (1f - SETTLE.get()), cx = g.guiWidth() / 2f, cy = g.guiHeight() / 2f;
@@ -128,6 +179,7 @@ public final class VanillaStyle {
 
 	public static void end() {
 		active = false;
+		plain = null;
 		container = null;
 	}
 
@@ -135,7 +187,7 @@ public final class VanillaStyle {
 	private static float hover(int kind, int x, int y, int w, int h, boolean on) {
 		long key = ((long) kind << 56) ^ ((long) (x & 0x3FFF) << 42) ^ ((long) (y & 0x3FFF) << 28) ^ ((long) (w & 0x3FFF) << 14) ^ (h & 0x3FFF);
 		if (HOVER.size() > 2048) HOVER.clear();
-		return HOVER.computeIfAbsent(key, k -> new Anim(16f, on ? 1f : 0f)).to(on ? 1f : 0f).get();
+		return HOVER.computeIfAbsent(key, k -> new Anim(16f, on ? 1f : 0f, Anim.Kind.HOVER)).to(on ? 1f : 0f).get();
 	}
 
 	private static int white(float a) {
@@ -247,8 +299,11 @@ public final class VanillaStyle {
 				Text.icon(g, ARROW, 10, x + w / 2f, y + h / 2f, white(a * (p.endsWith("stock") ? 0.2f : 0.6f)));
 			case "container/villager/experience_bar_background" -> Glass.fill(g, x, y + 1, w, 3, 1.5f, white(a * 0.1f));
 			case "container/slot" -> {
-				Glass.fill(g, x, y, w, h, 4, white(a * 0.055f));
-				Glass.stroke(g, x, y, w, h, 4, white(a * 0.07f));
+				if (container != null) slotWell(g, x, y, a);
+				else {
+					Glass.fill(g, x, y, w, h, 4, white(a * 0.055f));
+					Glass.stroke(g, x, y, w, h, 4, white(a * 0.07f));
+				}
 			}
 			case "container/crafter/disabled_slot" -> {
 				Glass.fill(g, x, y, w, h, 4, Anim.alpha(a * 0.6f) << 24);
@@ -270,22 +325,15 @@ public final class VanillaStyle {
 	private static boolean hudSprite(GuiGraphicsExtractor g, String p, int x, int y, int w, int h, float a) {
 		switch (p) {
 			case "hud/hotbar" -> {
-				Glass.glow(g, x, y + 2, w, h, 7, 10, Anim.alpha(a * 0.35f) << 24);
-				Glass.fill(g, x, y, w, h, 7, Anim.alpha(a * 0.62f) << 24 | 0x0B0B0E);
-				Glass.stroke(g, x, y, w, h, 7, white(a * 0.14f));
-				for (int i = 0; i < 9; i++) Glass.fill(g, x + 3 + i * 20, y + 3, 16, 16, 4, white(a * 0.035f));
+				well(g, x, y, w, h, a);
+				if (Modules.HOTBAR_STYLE.index() < 2) for (int i = 0; i < 9; i++) Glass.fill(g, x + 3 + i * 20, y + 3, 16, 16, round(4), white(a * 0.035f));
+				if (Modules.HOTBAR_STYLE.index() == 3) for (int i = 0; i < 9; i++) slot(g, x + 1.5f + i * 20, y + 1.5f, 19, a);
 			}
-			case "hud/hotbar_selection" -> {
-				float target = x + 1;
-				if (Float.isNaN(HOTBAR_X.get())) HOTBAR_X.snap(target);
-				float sx = HOTBAR_X.to(target).get();
-				Glass.fill(g, sx, y + 1, 22, 22, 6, white(a * 0.1f));
-				Glass.stroke(g, sx, y + 1, 22, 22, 6, white(a * 0.85f));
-			}
+			case "hud/hotbar_selection" -> selection(g, x + 1, y + 1, a);
 			case "hud/hotbar_offhand_left", "hud/hotbar_offhand_right" -> {
 				float ox = p.endsWith("left") ? x + 2 : x + 5;
-				Glass.fill(g, ox, y + 1, 22, 22, 7, Anim.alpha(a * 0.62f) << 24 | 0x0B0B0E);
-				Glass.stroke(g, ox, y + 1, 22, 22, 7, white(a * 0.14f));
+				if (Modules.HOTBAR_STYLE.index() == 3) slot(g, ox + 1.5f, y + 2.5f, 19, a);
+				else well(g, ox, y + 1, 22, 22, a);
 			}
 			case "hud/experience_bar_background" -> Glass.fill(g, x, y + 1, w, 3, 1.5f, Anim.alpha(a * 0.55f) << 24 | 0x0B0B0E);
 			default -> {
@@ -293,6 +341,65 @@ public final class VanillaStyle {
 			}
 		}
 		return true;
+	}
+
+	/** Corners of small things keep the hotbar's proportion. */
+	private static float round(float r) {
+		return r * Modules.HOTBAR_ROUND.get() / 7f;
+	}
+
+	/** The hotbar's own background: Glass, Black or Outline. */
+	private static void well(GuiGraphicsExtractor g, float x, float y, float w, float h, float a) {
+		int style = Modules.HOTBAR_STYLE.index();
+		float r = Modules.HOTBAR_ROUND.get();
+		if (style < 2) {
+			Glass.glow(g, x, y + 2, w, h, r, 10, Anim.alpha(a * 0.35f) << 24);
+			Glass.fill(g, x, y, w, h, r, Anim.alpha(a * (style == 0 ? 0.62f : 0.97f)) << 24 | (style == 0 ? 0x0B0B0E : 0));
+		}
+		if (style < 3) Glass.stroke(g, x, y, w, h, r, white(a * (style == 2 ? 0.4f : 0.14f)));
+	}
+
+	private static void slot(GuiGraphicsExtractor g, float x, float y, float s, float a) {
+		Glass.fill(g, x, y, s, s, round(5), Anim.alpha(a * 0.6f) << 24 | 0x0B0B0E);
+		Glass.stroke(g, x, y, s, s, round(5), white(a * 0.14f));
+	}
+
+	private static void selection(GuiGraphicsExtractor g, float x, float y, float a) {
+		float speed = Modules.HOTBAR_SPEED.get();
+		if (Float.isNaN(HOTBAR_X.target())) {
+			HOTBAR_X.snap(x);
+			HOTBAR_TAIL.snap(x);
+			hotbarFrom = x;
+		}
+		if (HOTBAR_X.target() != x) {
+			hotbarFrom = HOTBAR_X.target();
+			HOTBAR_FADE.snap(0f).to(1f);
+		}
+		float lead = HOTBAR_X.to(x).get(speed), tail = HOTBAR_TAIL.to(x).get(speed), fade = HOTBAR_FADE.get(speed);
+		switch (Modules.HOTBAR_MOTION.index()) {
+			case 0 -> selected(g, lead, y, 22, a);
+			case 1 -> selected(g, Math.min(lead, tail), y, 22 + Math.abs(lead - tail), a);
+			case 2 -> {
+				if (fade < 1f) selected(g, hotbarFrom, y, 22, a * (1f - fade));
+				selected(g, x, y, 22, a * fade);
+			}
+			default -> selected(g, x, y, 22, a);
+		}
+	}
+
+	private static void selected(GuiGraphicsExtractor g, float x, float y, float w, float a) {
+		switch (Modules.HOTBAR_SELECT.index()) {
+			case 1 -> Glass.fill(g, x, y, w, 22, round(6), Palette.accent(a * 0.42f));
+			case 2 -> Glass.fill(g, x + 5, y + 19, w - 10, 1.5f, 0.75f, Palette.accent(a * 0.95f));
+			case 3 -> {
+				Glass.glow(g, x + 3, y + 3, w - 6, 16, round(5), 8, Palette.accent(a * 0.5f));
+				Glass.fill(g, x + 1, y + 1, w - 2, 20, round(5), white(a * 0.14f));
+			}
+			default -> {
+				Glass.fill(g, x, y, w, 22, round(6), white(a * 0.1f));
+				Glass.stroke(g, x, y, w, 22, round(6), white(a * 0.85f));
+			}
+		}
 	}
 
 	/** Draws a vanilla background texture in Nyx style; false hands it back to vanilla. */
@@ -327,17 +434,37 @@ public final class VanillaStyle {
 		return true;
 	}
 
+	/** The place of one item. */
+	public static void slotWell(GuiGraphicsExtractor g, float x, float y, float a) {
+		switch (Modules.INV_SLOTS.index()) {
+			case 0, 1 -> {
+				float r = Modules.INV_SLOTS.index() == 0 ? 4 : 0;
+				Glass.fill(g, x, y, 18, 18, r, white(a * 0.055f));
+				Glass.stroke(g, x, y, 18, 18, r, white(a * 0.07f));
+			}
+			case 2 -> Glass.fill(g, x + 3, y + 17, 12, 0.5f, 0, white(a * 0.3f));
+			default -> {
+			}
+		}
+	}
+
 	/** A glass panel with a rounded well under every slot, plus what the art used to carry. */
 	private static void containerPanel(GuiGraphicsExtractor g, ContainerAccess c, String art) {
 		int l = c.nyx$left(), t = c.nyx$top(), w = c.nyx$width(), h = c.nyx$height();
-		Glass.glow(g, l, t + 4, w, h, 10, 20, Anim.alpha(0.5f) << 24);
-		Glass.fill(g, l, t, w, h, 10, Anim.alpha(0.95f) << 24 | 0x0D0D10);
-		Glass.stroke(g, l, t, w, h, 10, white(0.16f));
+		int look = Modules.INV_PANEL.index();
+		float r = Modules.INV_ROUND.get();
+		if (look != 3) Glass.glow(g, l, t + 4, w, h, r, 20, Anim.alpha(0.5f) << 24);
+		Glass.fill(g, l, t, w, h, r, Anim.alpha(switch (look) {
+			case 1 -> 0.6f;
+			case 2 -> 1f;
+			case 3 -> 0.3f;
+			default -> 0.95f;
+		}) << 24 | (look == 2 ? 0 : 0x0D0D10));
+		Glass.stroke(g, l, t, w, h, r, white(look == 3 ? 0.55f : 0.16f));
 		boolean grid = container instanceof CreativeModeInventoryScreen cs && creativeGrid(cs);
 		for (Slot s : container.getMenu().slots) {
 			if (!s.isActive() || grid && isGridSlot(s)) continue;
-			Glass.fill(g, l + s.x - 1, t + s.y - 1, 18, 18, 4, white(0.055f));
-			Glass.stroke(g, l + s.x - 1, t + s.y - 1, 18, 18, 4, white(0.07f));
+			slotWell(g, l + s.x - 1, t + s.y - 1, 1f);
 		}
 		if (container instanceof InventoryScreen) {
 			// The player preview frame and the 2x2 crafting arrow.
@@ -439,7 +566,7 @@ public final class VanillaStyle {
 	 * False when the line has a character Inter lacks: vanilla draws it then.
 	 */
 	public static boolean text(GuiRenderState rs, GuiTextRenderState state) {
-		if (!active) return false;
+		if (!active || plain()) return false;
 		TextStateAccess s = (TextStateAccess) (Object) state;
 		if (s.nyx$backgroundColor() != 0) return false;
 		IntArrayList cps = new IntArrayList();
@@ -500,7 +627,7 @@ public final class VanillaStyle {
 	}
 
 	/** Text colours meant for vanilla's light panels would vanish on Nyx's dark glass: lift them. */
-	private static int readable(int argb) {
+	public static int readable(int argb) {
 		int r = argb >> 16 & 0xFF, gr = argb >> 8 & 0xFF, b = argb & 0xFF;
 		return r * 299 + gr * 587 + b * 114 < 70_000 ? (argb & 0xFF000000) | 0xE8E8EC : argb;
 	}

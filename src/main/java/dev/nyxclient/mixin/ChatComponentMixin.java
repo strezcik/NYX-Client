@@ -29,29 +29,32 @@ abstract class ChatComponentMixin {
 	@Unique
 	private boolean nyx$wasActive;
 	@Unique
+	private @org.jspecify.annotations.Nullable Boolean nyx$wasPlain;
+	@Unique
 	private int nyx$scrollBefore;
 
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("HEAD"))
 	private void nyx$begin(GuiGraphicsExtractor g, Font font, int ticks, int mx, int my, ChatComponent.DisplayMode mode, boolean insertions, CallbackInfo ci) {
-		if (!VanillaStyle.enabled()) return;
 		NyxChat.drawing = g;
 		nyx$wasActive = VanillaStyle.active;
-		VanillaStyle.active = true;
+		nyx$wasPlain = VanillaStyle.plain;
+		VanillaStyle.active = NyxChat.font();
+		VanillaStyle.plain = !VanillaStyle.active;
 		VanillaStyle.textSize = 9.2f;
 	}
 
 	@Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V", at = @At("RETURN"))
 	private void nyx$end(GuiGraphicsExtractor g, Font font, int ticks, int mx, int my, ChatComponent.DisplayMode mode, boolean insertions, CallbackInfo ci) {
-		if (NyxChat.drawing == null) return;
 		NyxChat.finish();
 		NyxChat.drawing = null;
 		VanillaStyle.active = nyx$wasActive;
+		VanillaStyle.plain = nyx$wasPlain;
 		VanillaStyle.textSize = 10.2f;
 	}
 
 	@ModifyVariable(method = "extractRenderState(Lnet/minecraft/client/gui/components/ChatComponent$ChatGraphicsAccess;IILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;)V", at = @At("HEAD"), argsOnly = true)
 	private ChatComponent.ChatGraphicsAccess nyx$wrap(ChatComponent.ChatGraphicsAccess access) {
-		return NyxChat.drawing != null ? NyxChat.wrap(access, NyxChat.drawing) : access;
+		return NyxChat.drawing != null && NyxChat.look() ? NyxChat.wrap(access, NyxChat.drawing) : access;
 	}
 
 	@ModifyVariable(method = "addMessage", at = @At("HEAD"), argsOnly = true)

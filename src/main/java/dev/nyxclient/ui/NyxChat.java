@@ -1,10 +1,14 @@
 package dev.nyxclient.ui;
 
+import dev.nyxclient.module.Modules;
+import dev.nyxclient.module.Setting;
 import dev.nyxclient.ui.text.Text;
 import java.util.function.Consumer;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.util.FormattedCharSequence;
 import org.joml.Matrix3x2f;
 import org.jspecify.annotations.Nullable;
@@ -29,12 +33,34 @@ public final class NyxChat {
 	private NyxChat() {
 	}
 
+	private static boolean on(Setting.Toggle part) {
+		return VanillaStyle.on(Modules.CHAT, part);
+	}
+
+	/** Glass instead of Minecraft's flat strips. */
+	public static boolean look() {
+		return on(Modules.CHAT_LOOK);
+	}
+
+	public static boolean font() {
+		return on(Modules.CHAT_FONT);
+	}
+
+	/** Whether the command list and its hints on this screen are glass; command blocks have them too. */
+	public static boolean look(@Nullable Screen screen) {
+		return screen instanceof ChatScreen ? look() : VanillaStyle.styles(screen);
+	}
+
+	public static void open() {
+		OPEN.snap(on(Modules.CHAT_MOVE) ? 0f : 1f).to(1f);
+	}
+
 	public static void newMessage() {
-		RISE.snap(1f).to(0f);
+		if (on(Modules.CHAT_MOVE)) RISE.snap(1f).to(0f);
 	}
 
 	public static void scrolled(int lines) {
-		if (lines != 0) SCROLL.snap(SCROLL.get() - lines).to(0f);
+		if (lines != 0 && on(Modules.CHAT_MOVE)) SCROLL.snap(SCROLL.get() - lines).to(0f);
 	}
 
 	/** The chat bar: a glass pill that rises as chat opens, with a send glyph at its end. */
@@ -103,7 +129,7 @@ public final class NyxChat {
 			flushed = true;
 			if (fills == 0 || alpha <= 0.002f) return;
 			float top = y0 + rise * LINE;
-			if (Float.isNaN(TOP.get()) || Math.abs(TOP.target() - y0) > LINE * 6) TOP.snap(top);
+			if (!on(Modules.CHAT_MOVE) || Float.isNaN(TOP.get()) || Math.abs(TOP.target() - y0) > LINE * 6) TOP.snap(top);
 			// The top edge eases to its place as lines arrive or fade away.
 			float t = Math.min(TOP.to(y0).get(), y1 - 2) - 1;
 			float r = Math.min(6f, (y1 - t) / 2f);

@@ -25,6 +25,7 @@ public final class WorldLayer {
 		if (Modules.HITBOXES.enabled()) hitboxes(mc, partial);
 		if (Modules.CHUNKS.enabled()) chunkBorders(mc);
 		if (Modules.TRAJECTORY.enabled()) Trajectory.draw(mc, partial);
+		Modules.PIE_FINDER.draw();
 	}
 
 	/** Replaces vanilla's outline; it glides from block to block instead of jumping. */

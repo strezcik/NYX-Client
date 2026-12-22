@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
 import dev.nyxclient.ui.VanillaStyle;
@@ -25,7 +26,9 @@ abstract class ContainerSlotMixin {
 		if (!((Object) this instanceof CreativeModeInventoryScreen s) || !VanillaStyle.creativeGrid(s)) return;
 		CreativeModeInventoryScreen.ItemPickerMenu menu = (CreativeModeInventoryScreen.ItemPickerMenu) s.getMenu();
 		int top = ((ItemPickerAccess) menu).nyx$row(((CreativeAccess) s).nyx$scroll());
-		float off = VanillaStyle.CREATIVE_Y.get();
+		float off = VanillaStyle.CREATIVE_Y.get(Modules.INV_SPEED.get());
+		float veil = Modules.INV_SCROLL.index() == 1 ? Math.min(1f, Math.abs(off) / 18f) : 0;
+		if (veil > 0) off = 0;
 		int extra = (int) Math.ceil(Math.abs(off) / 18f);
 		g.enableScissor(8, 17, 8 + 162, 17 + 90);
 		g.pose().pushMatrix();
@@ -34,8 +37,7 @@ abstract class ContainerSlotMixin {
 			int row = top + r;
 			for (int col = 0; col < 9; col++) {
 				int x = 9 + col * 18, y = 18 + r * 18;
-				Glass.fill(g, x - 1, y - 1, 18, 18, 4, Anim.white(0.055f));
-				Glass.stroke(g, x - 1, y - 1, 18, 18, 4, Anim.white(0.07f));
+				VanillaStyle.slotWell(g, x - 1, y - 1, 1f);
 				int i = row * 9 + col;
 				if (row < 0 || i >= menu.items.size()) continue;
 				ItemStack stack = menu.items.get(i);
@@ -44,6 +46,10 @@ abstract class ContainerSlotMixin {
 			}
 		}
 		g.pose().popMatrix();
+		if (veil > 0) {
+			g.nextStratum();
+			Glass.fill(g, 8, 17, 162, 90, 0, Anim.alpha(veil * 0.95f) << 24 | 0x0D0D10);
+		}
 		g.disableScissor();
 	}
 

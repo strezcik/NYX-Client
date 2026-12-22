@@ -3,6 +3,7 @@ package dev.nyxclient.module;
 import dev.nyxclient.ui.StreamGuard;
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 
 public abstract class Module {
@@ -74,6 +75,15 @@ public abstract class Module {
 
 	public final void toggle() {
 		setEnabled(!enabled);
+	}
+
+	/** Room for a live picture above the settings; 0 is none. */
+	public float previewHeight() {
+		return 0;
+	}
+
+	/** Draws the module as it is set up right now, on or off. */
+	public void preview(GuiGraphicsExtractor g, float x, float y, float w, float h, float a) {
 	}
 
 	public int key() {

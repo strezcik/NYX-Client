@@ -43,11 +43,11 @@ public final class ClickGui extends Screen {
 
 	private static Category lastCategory = Category.VISUALS;
 
-	private final Anim open = new Anim(13f, 0f).to(1f);
-	private final Anim content = new Anim(14f, 1f);
-	private final Anim panel = new Anim(15f, 0f);
-	private final Anim navY = new Anim(20f, -1f);
-	private final Anim scroll = new Anim(18f, 0f), panelScroll = new Anim(18f, 0f);
+	private final Anim open = new Anim(13f, 0f, Anim.Kind.OPEN).to(1f);
+	private final Anim content = new Anim(14f, 1f, Anim.Kind.OPEN);
+	private final Anim panel = new Anim(15f, 0f, Anim.Kind.OPEN);
+	private final Anim navY = new Anim(20f, -1f, Anim.Kind.HOVER);
+	private final Anim scroll = new Anim(18f, 0f, Anim.Kind.SCROLL), panelScroll = new Anim(18f, 0f, Anim.Kind.SCROLL);
 	private float maxPanelScroll, panelTop, panelBottom;
 	/** The settings rows' hits sit at [rowHitsFrom, rowHitsTo) in hits. */
 	private int rowHitsFrom, rowHitsTo;
@@ -109,12 +109,12 @@ public final class ClickGui extends Screen {
 	}
 
 	private float anim(Object key, float target, float speed) {
-		return anims.computeIfAbsent(key, k -> new Anim(speed, target)).to(target).get();
+		return anims.computeIfAbsent(key, k -> new Anim(speed, target, Anim.Kind.HOVER)).to(target).get();
 	}
 
 	private boolean blurOn() {
 		// Over a Nyx menu the background stays sharp and moving; blur is for the world.
-		return parent == null && Modules.INTERFACE.blur.get() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
+		return parent == null && Modules.INTERFACE.blurs() && minecraft.options.getMenuBackgroundBlurriness() >= 1f;
 	}
 
 	private void layout() {
@@ -293,7 +293,17 @@ public final class ClickGui extends Screen {
 		float top = wy + HEADER, bottom = wy + wh - 1;
 		g.enableScissor(Math.round(cx), Math.round(top), Math.round(cx + cw), Math.round(bottom));
 		if (pt < 0.999f) grid(g, list, t * ct * (1f - pt), cx - 20 * pt + 10 * (1f - ct), cw, top, bottom, mx, my, opened == null);
-		if (shown != null && pt > 0.001f) settings(g, shown, t * pt, cx + 24 * (1f - pt), cw, top, mx, my);
+		if (shown != null && pt > 0.001f) {
+			float px = cx + 24 * (1f - pt), live = shown.previewHeight();
+			if (live > 0) {
+				// Stays in place while the settings under it scroll.
+				shown.preview(g, px + PAD, top + 8, cw - PAD * 2, live, t * pt);
+				top += live + 8;
+				g.disableScissor();
+				g.enableScissor(Math.round(cx), Math.round(top + 4), Math.round(cx + cw), Math.round(bottom));
+			}
+			settings(g, shown, t * pt, px, cw, top, mx, my);
+		}
 		g.disableScissor();
 		if (shown != null && pt > 0.001f) panelHeader(g, shown, t * pt, cx + 24 * (1f - pt), cw, mx, my);
 	}

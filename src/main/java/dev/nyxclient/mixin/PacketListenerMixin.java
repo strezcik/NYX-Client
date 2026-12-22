@@ -1,5 +1,8 @@
 package dev.nyxclient.mixin;
 
+import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
+import dev.nyxclient.ui.Instant;
+import dev.nyxclient.ui.KeptPacks;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import dev.nyxclient.module.Modules;
@@ -41,6 +44,16 @@ abstract class PacketListenerMixin {
 	private void nyx$popSound(ClientLevel level, double x, double y, double z, SoundEvent sound, SoundSource source, float volume, float pitch, boolean delay, Operation<Void> original) {
 		if (Modules.TOTEM_POP.enabled()) volume *= Modules.POP_VOLUME.get() / 100;
 		if (volume > 0) original.call(level, x, y, z, sound, source, volume, pitch, delay);
+	}
+
+	@Inject(method = "handleRemoveEntities", at = @At("RETURN"))
+	private void nyx$removed(ClientboundRemoveEntitiesPacket packet, CallbackInfo ci) {
+		packet.entityIds().forEach((int id) -> Instant.confirmed(id));
+	}
+
+	@Inject(method = "handleLogin", at = @At("RETURN"))
+	private void nyx$joined(CallbackInfo ci) {
+		KeptPacks.settle();
 	}
 
 	@Inject(method = "handlePlayerCombatKill", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;shouldShowDeathScreen()Z"))
