@@ -1,5 +1,12 @@
 {
 	"key.nyxclient.menu": "Open Nyx menu",
 	"key.nyxclient.hud": "Edit the HUD",
-	"key.category.nyxclient.nyx": "Nyx"
+	"key.category.nyxclient.nyx": "Nyx",
+	"key.nyxclient.friends": "Friends and join requests",
+	"nyxclient.host.closed": "This world is no longer open",
+	"nyxclient.host.unproven": "Your account couldn't be confirmed. Restart the game and try again",
+	"nyxclient.host.banned": "You are banned from this world",
+	"nyxclient.host.refused": "The host said no",
+	"nyxclient.host.silent": "The host didn't answer. Try again in a moment",
+	"nyxclient.host.removed": "The host removed you from the world"
 }

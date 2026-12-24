@@ -1,5 +1,6 @@
 package dev.nyxclient.plus;
 
+import dev.nyxclient.ui.Lang;
 import static dev.nyxclient.plus.Fight.mc;
 import static dev.nyxclient.plus.Fight.playing;
 
@@ -50,7 +51,7 @@ final class Build {
 	}
 
 	private static void say(String text) {
-		mc().gui.hud.getChat().addClientSystemMessage(Component.literal(text));
+		mc().gui.hud.getChat().addClientSystemMessage(Component.literal(Lang.tr(text)));
 	}
 
 	/** A left click while one of them asks for a place; true when it was meant for them. */
@@ -278,9 +279,9 @@ final class Build {
 				plan = Schematic.load(f, Rotation.values()[turn.index()]);
 				say(f.getFileName() + ": " + plan.blocks.size() + " blocks. Click the block it should stand on");
 			} catch (IOException e) {
-				say("Can't open a schematic: " + e.getMessage());
+				say(Lang.tr("Can't open a schematic: %s", e.getMessage()));
 				List<String> all = Schematic.names();
-				if (!all.isEmpty()) say("There are: " + String.join(", ", all));
+				if (!all.isEmpty()) say(Lang.tr("There are: %s", String.join(", ", all)));
 			}
 		}
 
@@ -299,9 +300,9 @@ final class Build {
 			origin = place(hit);
 			TreeMap<String, Integer> need = new TreeMap<>();
 			for (BlockState s : plan.blocks.values()) if (!second(s)) need.merge(s.getBlock().getName().getString(), 1, Integer::sum);
-			StringBuilder list = new StringBuilder("It takes ");
-			need.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> list.append(list.length() > 9 ? ", " : "").append(e.getValue()).append(' ').append(e.getKey()));
-			say(list + (need.size() > 12 ? " and " + (need.size() - 12) + " more kinds" : ""));
+			StringBuilder list = new StringBuilder();
+			need.entrySet().stream().sorted((a, b) -> b.getValue() - a.getValue()).limit(12).forEach(e -> list.append(!list.isEmpty() ? ", " : "").append(e.getValue()).append(' ').append(e.getKey()));
+			say(Lang.tr("It takes %s", list + (need.size() > 12 ? " " + Lang.tr("and %s more kinds", need.size() - 12) : "")));
 			return true;
 		}
 
@@ -372,7 +373,7 @@ final class Build {
 			close.sort((a, b) -> Double.compare(a.distToCenterSqr(me), b.distToCenterSqr(me)));
 			ghost = close.stream().limit(500).map(b -> new AABB(b).deflate(0.06)).toList();
 			if (left > 0 || !mc().level.isLoaded(origin)) return;
-			say(skipped.isEmpty() ? "It is built" : "Built, except for " + skipped.size() + " blocks" + (lacking.isEmpty() ? "" : ". Missing: " + String.join(", ", lacking)));
+			say(skipped.isEmpty() ? "It is built" : Lang.tr("Built, except for " + skipped.size() + " blocks") + (lacking.isEmpty() ? "" : ". " + Lang.tr("Missing: %s", String.join(", ", lacking))));
 			setEnabled(false);
 		}
 
@@ -493,7 +494,7 @@ final class Build {
 				return -2;
 			}
 			skipped.add(at);
-			if (lacking.add(want.getBlock().getName().getString())) say("You have no " + want.getBlock().getName().getString());
+			if (lacking.add(want.getBlock().getName().getString())) say(Lang.tr("You have no %s", want.getBlock().getName().getString()));
 			return -1;
 		}
 

@@ -1,5 +1,6 @@
 package dev.nyxclient;
 
+import dev.nyxclient.ui.Lang;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
@@ -201,6 +202,8 @@ public final class Stats {
 	private static void joined(Minecraft mc) {
 		ServerData server = mc.getCurrentServer();
 		Place p;
+		// A friend's world has another address every time.
+		if (server != null && dev.nyxclient.host.TunnelGuest.is(server.ip)) return;
 		if (server != null) {
 			place = "s:" + server.name;
 			p = PLACES.computeIfAbsent(place, k -> new Place());
@@ -240,7 +243,7 @@ public final class Stats {
 		for (Badge b : ALL_BADGES) {
 			if (BADGES.contains(b.id) || !b.test.getAsBoolean()) continue;
 			BADGES.add(b.id);
-			SystemToast.add(mc.gui.toastManager(), BADGE_TOAST, Component.literal("Badge unlocked: " + b.title), Component.literal(b.about));
+			SystemToast.add(mc.gui.toastManager(), BADGE_TOAST, Component.literal(Lang.tr("Badge unlocked: %s", Lang.tr(b.title))), Component.literal(Lang.tr(b.about)));
 		}
 	}
 

@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.host.TunnelGuest;
 import com.google.common.util.concurrent.ThreadFactoryBuilder;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -43,7 +44,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 	private static final ExecutorService PING_POOL = Executors.newFixedThreadPool(5,
 		new ThreadFactoryBuilder().setNameFormat("Nyx Server Pinger #%d").setDaemon(true).build());
 
-	private static final char STAR = '\ue176';
+	private static final char STAR = '\ue176', ICON_KEY = '\ue0fd';
 
 	private final ServerStatusPinger pinger = new ServerStatusPinger();
 	private ServerList servers;
@@ -235,7 +236,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 			Component pc = Type.small(d.players.online() + " / " + d.players.max());
 			Ui.text(g, pc, statusRight - Ui.textWidth(pc), y + 13, Anim.white(a * 0.75f));
 		} else if (state == ServerData.State.INCOMPATIBLE) {
-			Component vc = Type.small(d.version.getString());
+			Component vc = Type.SMALL.raw(d.version.getString());
 			Ui.text(g, vc, statusRight - Ui.textWidth(vc), y + 13, Anim.white(a * 0.6f));
 		}
 		if (state == ServerData.State.SUCCESSFUL && d.ping >= 0) {
@@ -247,7 +248,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 		float room = statusRight - 60 - tx;
 		float star = anim(List.of("star", d), ServerNotes.of(d.ip).favorite);
 		if (star > 0.01f) Text.icon(g, STAR, 9 * star, tx + 5, y + 18.5f, Anim.white(a * star));
-		Ui.textClipped(g, Type.body(d.name), tx + 14 * star, y + 13, room - 14 * star, Anim.white(a));
+		Ui.textClipped(g, Type.BODY.raw(d.name), tx + 14 * star, y + 13, room - 14 * star, Anim.white(a));
 		if (pinging) {
 			skeleton(g, tx, y + 31, Math.min(220, room), 7, 3.5f, a);
 		} else {
@@ -256,7 +257,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 			if (state == ServerData.State.INCOMPATIBLE && line.isEmpty()) line = "Different game version";
 			Ui.textClipped(g, Type.small(line), tx, y + 29, x + w - 70 - tx, Anim.white(a * (state == ServerData.State.UNREACHABLE ? 0.5f : 0.68f)));
 		}
-		Ui.textClipped(g, Type.small(d.ip), tx, y + 41, room, Anim.white(a * 0.32f));
+		Ui.textClipped(g, Type.SMALL.raw(d.ip), tx, y + 41, room, Anim.white(a * 0.32f));
 	}
 
 	/** The last pings as tiny bars ending at rx: shows whether a server is steady. */
@@ -311,6 +312,7 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 		return List.of(
 			new Action(ICON_PLAY, "Join", s != null, true, () -> activate(s)),
 			new Action(ICON_LOGIN, "Direct", true, false, () -> openDialog(Dialog.Kind.DIRECT, null)),
+			new Action(ICON_KEY, "Code", true, false, () -> openDialog(Dialog.Kind.CODE, null)),
 			new Action(ICON_PLUS, "Add", true, false, () -> openDialog(Dialog.Kind.ADD, null)),
 			new Action(STAR, s != null && ServerNotes.of(s.ip).favorite ? "Unfavorite" : "Favorite", s != null, false, () -> favorite(s)),
 			new Action(ICON_PENCIL, "Edit", s != null, false, () -> openDialog(Dialog.Kind.EDIT, s)),
@@ -355,19 +357,20 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 	// ---- dialog ----
 
 	private static final class Dialog {
-		enum Kind { ADD, EDIT, DIRECT }
+		enum Kind { ADD, EDIT, DIRECT, CODE }
 
 		final Kind kind;
 		final @Nullable ServerData editing;
 		final @Nullable TextInput name;
 		final TextInput address;
-		boolean closing;
+		boolean closing, busy;
+		String problem = "";
 
 		Dialog(Kind kind, @Nullable ServerData editing, String lastAddress) {
 			this.kind = kind;
 			this.editing = editing;
-			this.name = kind == Kind.DIRECT ? null : new TextInput("Minecraft Server", '', 64);
-			this.address = new TextInput("play.example.net", ICON_GLOBE, 128);
+			this.name = kind == Kind.DIRECT || kind == Kind.CODE ? null : new TextInput("Minecraft Server", '', 64);
+			this.address = kind == Kind.CODE ? new TextInput("Paste the code here", ICON_KEY, 128) : new TextInput("play.example.net", ICON_GLOBE, 128);
 			if (editing != null) {
 				name.setValue(editing.name);
 				address.setValue(editing.ip);
@@ -382,11 +385,12 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 				case ADD -> "Add server";
 				case EDIT -> "Edit server";
 				case DIRECT -> "Direct connect";
+				case CODE -> "Join a friend's world";
 			};
 		}
 
 		boolean valid() {
-			return ServerAddress.isValidAddress(address.value().strip());
+			return !busy && (kind == Kind.CODE ? TunnelGuest.valid(address.value()) : ServerAddress.isValidAddress(address.value().strip()));
 		}
 
 		void cycleFocus() {
@@ -420,6 +424,15 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 				minecraft.options.save();
 				closeDialog();
 				join(new ServerData(Component.translatable("selectServer.defaultName").getString(), ip, ServerData.Type.OTHER));
+				return;
+			}
+			case CODE -> {
+				d.busy = true;
+				d.problem = "";
+				TunnelGuest.join(minecraft, this, ip, why -> {
+					d.busy = false;
+					d.problem = why;
+				});
 				return;
 			}
 			case ADD -> {
@@ -493,16 +506,17 @@ public final class NyxServerScreen extends NyxListScreen<ServerData> {
 			});
 			fy += 54;
 		}
-		Ui.text(g, Type.small("Address"), x + 22, fy, Anim.white(t * 0.55f));
+		Ui.text(g, Type.small(d.kind == Dialog.Kind.CODE ? "The code from your friend" : "Address"), x + 22, fy, Anim.white(t * 0.55f));
 		d.address.draw(g, x + 20, fy + 14, cw - 40, 32, t, hover(x + 20, fy + 14, cw - 40, 32));
 		hit(x + 20, fy + 14, cw - 40, 32, () -> {
 			if (d.name != null) d.name.setFocused(false);
 			d.address.setFocused(true);
 		});
 
+		if (d.busy || !d.problem.isEmpty()) Ui.text(g, Type.small(d.busy ? "Looking for the world" : d.problem), x + 22, y + ch - 39, d.busy ? Anim.white(t * 0.55f) : Anim.alpha(t) << 24 | 0xFFB4AC);
 		float by = y + ch - 50, bw = 100;
 		button(g, "dialog:cancel", x + cw - 20 - bw * 2 - 8, by, bw, 32, (char) 0, "Cancel", false, t, this::closeDialog);
-		String ok = d.kind == Dialog.Kind.DIRECT ? "Join" : "Save";
+		String ok = d.kind == Dialog.Kind.DIRECT || d.kind == Dialog.Kind.CODE ? "Join" : "Save";
 		float okA = d.valid() ? t : t * 0.4f;
 		button(g, "dialog:ok", x + cw - 20 - bw, by, bw, 32, (char) 0, ok, true, okA, this::submit);
 		g.pose().popMatrix();

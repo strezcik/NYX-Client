@@ -82,10 +82,10 @@ public final class TextInput {
 		}
 		// Long values scroll so the caret stays in view.
 		int cursor = Math.min(box.getCursorPosition(), v.length());
-		float caret = Ui.textWidth(Type.small(v.substring(0, cursor)));
+		float caret = Ui.textWidth(Type.SMALL.raw(v.substring(0, cursor)));
 		float scroll = Math.max(0, caret - room + 2);
 		g.enableScissor(Math.round(tx - 1), Math.round(y), Math.round(tx + room + 1), Math.round(y + h));
-		if (!v.isEmpty()) Ui.text(g, Type.small(v), tx - scroll, ty + 0.5f, Anim.white(t * 0.95f));
+		if (!v.isEmpty()) Ui.text(g, Type.SMALL.raw(v), tx - scroll, ty + 0.5f, Anim.white(t * 0.95f));
 		if (focused) {
 			float cx = caretX.to(tx + caret - scroll).get();
 			// Solid while typing, then a soft blink.

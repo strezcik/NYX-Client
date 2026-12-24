@@ -185,12 +185,12 @@ public final class ProfileCard {
 
 		String name = Minecraft.getInstance().getUser().getName();
 		float tx = sx + sw + 14;
-		Ui.text(g, Type.title(Component.literal(name)), tx, y + 24, Anim.white(p));
+		Ui.text(g, Type.TITLE.raw(name), tx, y + 24, Anim.white(p));
 		String last = Stats.last();
 		String sub = last.isEmpty()
-			? "Nyx since " + DateTimeFormatter.ofPattern("d MMM yyyy").format(Instant.ofEpochMilli(Stats.firstSeen()).atZone(ZoneId.systemDefault()))
-			: "Last played " + last.substring(2);
-		Ui.text(g, Type.small(Text.fit(Face.MEDIUM, 7f, sub, W - (tx - x) - PAD - 40)), tx, y + 44, Anim.white(p * 0.5f));
+			? Lang.tr("Nyx since %s", DateTimeFormatter.ofPattern("d MMM yyyy", Lang.locale()).format(Instant.ofEpochMilli(Stats.firstSeen()).atZone(ZoneId.systemDefault())))
+			: Lang.tr("Last played %s", last.substring(2));
+		Ui.text(g, Type.SMALL.raw(Text.fit(Face.MEDIUM, 7f, sub, W - (tx - x) - PAD - 40)), tx, y + 44, Anim.white(p * 0.5f));
 
 		// Streak pill.
 		int streak = Stats.streak(), best = Stats.bestStreak();
@@ -294,10 +294,10 @@ public final class ProfileCard {
 			float hv = hover("day" + i, bx - 2, by, bw + 4, bh);
 			Glass.fill(g, bx, by, bw, bh, 4, Anim.white(a * 0.035f));
 			Glass.fill(g, bx, by + bh - h, bw, h, Math.min(4, h / 2f), Anim.white(a * (i == 13 ? 0.9f : 0.42f + 0.4f * hv)));
-			if (hv > 0.5f) tip = d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Locale.ROOT) + " " + d.getDayOfMonth() + " "
-				+ d.getMonth().getDisplayName(TextStyle.SHORT, Locale.ROOT) + "   " + (v == 0 ? "not played" : Stats.time(v));
+			if (hv > 0.5f) tip = d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Lang.locale()) + " " + d.getDayOfMonth() + " "
+				+ d.getMonth().getDisplayName(TextStyle.SHORT, Lang.locale()) + "   " + (v == 0 ? "not played" : Stats.time(v));
 			if (d.getDayOfWeek() == DayOfWeek.MONDAY || i == 13) {
-				Component l = Type.small(i == 13 ? "Today" : "Mon");
+				Component l = i == 13 ? Type.small("Today") : Type.SMALL.raw(d.getDayOfWeek().getDisplayName(TextStyle.SHORT, Lang.locale()));
 				Ui.text(g, l, bx + bw / 2f - Ui.textWidth(l) / 2f, by + bh + 5, Anim.white(a * 0.35f));
 			}
 		}
@@ -386,7 +386,7 @@ public final class ProfileCard {
 				Text.icon(g, server ? ICON_SERVER : ICON_WORLD, 11, rx + 11, ry + 12, Anim.white(st * 0.7f));
 			}
 			float nx = rx + 30;
-			Ui.text(g, Type.body(Text.fit(Face.SEMIBOLD, 8.5f, name, rw - 130)), nx, ry + 2, Anim.white(st));
+			Ui.text(g, Type.BODY.raw(Text.fit(Face.SEMIBOLD, 8.5f, name, rw - 130)), nx, ry + 2, Anim.white(st));
 			String detail = (pl.lastJoined > 0 ? Stats.ago(pl.lastJoined) : "") + (server && pl.bestPing > 0 ? "   ·   best " + pl.bestPing + " ms" : "");
 			Ui.text(g, Type.small(detail.isEmpty() ? (server ? "Server" : "World") : detail), nx, ry + 14, Anim.white(st * 0.45f));
 			Component time = Type.small(Stats.time(pl.ticks));
@@ -453,11 +453,11 @@ public final class ProfileCard {
 			Glass.fill(g, bx, by, cw, ch, 9, Anim.white(st * (on ? 0.1f : 0.03f) + 0.04f * hv * st));
 			Glass.stroke(g, bx, by, cw, ch, 9, Anim.white(st * (on ? 0.3f : 0.08f)));
 			Text.icon(g, on ? b.icon() : ICON_LOCK, 10, bx + 13, by + ch / 2f, Anim.white(st * (on ? 0.95f : 0.3f)));
-			Ui.text(g, Type.small(Text.fit(Face.MEDIUM, 7f, b.title(), cw - 30)), bx + 24, by + ch / 2f - 4.5f, Anim.white(st * (on ? 0.9f : 0.4f)));
+			Ui.text(g, Type.small(Text.fit(Face.MEDIUM, 7f, Lang.tr(b.title()), cw - 30)), bx + 24, by + ch / 2f - 4.5f, Anim.white(st * (on ? 0.9f : 0.4f)));
 			if (hv > 0.5f) tip = b.title() + ":  " + b.about() + (on ? "   (unlocked)" : "");
 		}
 		float fy = top + 4 * (ch + 4) + 2;
-		Ui.text(g, Type.small(tip != null ? tip : got + " of " + all.size() + " unlocked. Hover a badge to see how to get it."), x + PAD, fy, Anim.white(a * (tip != null ? 0.75f : 0.4f)));
+		Ui.text(g, Type.small(tip != null ? tip : Lang.tr("%s of %s unlocked. Hover a badge to see how to get it.", got, all.size())), x + PAD, fy, Anim.white(a * (tip != null ? 0.75f : 0.4f)));
 	}
 
 	// ---- Accounts ----
@@ -491,7 +491,7 @@ public final class ProfileCard {
 				Glass.fill(g, rx, ry + 1, 22, 22, 6, Anim.white(st * 0.08f));
 				Text.icon(g, ICON_USER, 11, rx + 11, ry + 12, Anim.white(st * 0.6f));
 			}
-			Ui.text(g, Type.body(name), rx + 30, ry + 2, Anim.white(st));
+			Ui.text(g, Type.BODY.raw(name), rx + 30, ry + 2, Anim.white(st));
 			Ui.text(g, Type.small(me ? "Signed in now" : login != null ? "Click to switch" : "Played on this PC"), rx + 30, ry + 14, Anim.white(st * (0.45f + 0.35f * hv)));
 			Component time = Type.small(Stats.time(times.getOrDefault(name, 0L)));
 			Ui.text(g, time, x + W - PAD - Ui.textWidth(time), ry + 8, Anim.white(st * 0.7f));
@@ -555,7 +555,7 @@ public final class ProfileCard {
 					Files.createDirectories(dir);
 					Path file = dir.resolve("nyx-profile-" + DateTimeFormatter.ofPattern("yyyy-MM-dd_HH.mm.ss").format(java.time.LocalDateTime.now()) + ".png");
 					out.writeToFile(file);
-					mc.execute(() -> SystemToast.add(mc.gui.toastManager(), SHARE_TOAST, Component.literal("Profile card saved"), Component.literal(file.getFileName().toString())));
+					mc.execute(() -> SystemToast.add(mc.gui.toastManager(), SHARE_TOAST, Component.literal(Lang.tr("Profile card saved")), Component.literal(file.getFileName().toString())));
 					mc.execute(() -> com.mojang.blaze3d.Blaze3D.openPath(file));
 				} catch (Exception e) {
 					LOG.error("Couldn't save the profile card", e);

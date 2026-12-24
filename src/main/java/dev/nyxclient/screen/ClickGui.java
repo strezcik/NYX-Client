@@ -1,7 +1,10 @@
 package dev.nyxclient.screen;
 
+import java.util.stream.Stream;
+import dev.nyxclient.ui.Lang;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.nyxclient.module.Category;
+import dev.nyxclient.module.Codes;
 import dev.nyxclient.module.Config;
 import dev.nyxclient.module.Module;
 import dev.nyxclient.module.Modules;
@@ -98,6 +101,7 @@ public final class ClickGui extends Screen {
 	}
 
 	private boolean searchFocused;
+	private long codeAt;
 	/** Opened straight on one module's settings: Esc leaves the menu instead of going back to the grid. */
 	private boolean direct;
 
@@ -134,7 +138,7 @@ public final class ClickGui extends Screen {
 		if (query.isEmpty()) return Modules.all().stream().filter(m -> m.category == category).toList();
 		String q = query.toLowerCase(Locale.ROOT);
 		return Modules.all().stream()
-			.filter(m -> m.name.getString().toLowerCase(Locale.ROOT).contains(q) || m.description.getString().toLowerCase(Locale.ROOT).contains(q))
+			.filter(m -> Stream.of(m.name.getString(), m.description.getString()).anyMatch(s -> s.toLowerCase(Locale.ROOT).contains(q) || Lang.tr(s).toLowerCase(Lang.locale()).contains(q) || Lang.tr(s).toLowerCase(Locale.ROOT).contains(q)))
 			.toList();
 	}
 
@@ -252,7 +256,7 @@ public final class ClickGui extends Screen {
 		hit(x, py, iw, ph, () -> card.open = true);
 		cardX = x + iw + 14;
 		cardY = Math.min(Math.max(10, py + ph - ProfileCard.H), Ui.height() - ProfileCard.H - 10);
-		Ui.textClipped(g, Type.body(minecraft.getUser().getName()), x + 30, py + 6.5f, iw - 36, Anim.white(t * 0.95f));
+		Ui.textClipped(g, Type.BODY.raw(minecraft.getUser().getName()), x + 30, py + 6.5f, iw - 36, Anim.white(t * 0.95f));
 		Ui.text(g, Type.small("Nyx"), x + 30, py + 17, Anim.white(t * 0.5f));
 	}
 
@@ -336,7 +340,7 @@ public final class ClickGui extends Screen {
 				Glass.fill(g, x + 22, y + 6, 0.75f, 10, 0, Anim.white(a * 0.8f * ready));
 			}
 		} else {
-			Component q = Type.small(query);
+			Component q = Type.SMALL.raw(query);
 			Ui.textClipped(g, q, x + 22, y + 7.5f, w - 30, Anim.white(a * 0.95f));
 			if ((System.currentTimeMillis() / 530) % 2 == 0) {
 				Glass.fill(g, x + 23 + Math.min(Ui.textWidth(q), w - 31), y + 6, 0.75f, 10, 0, Anim.white(a * 0.8f));
@@ -353,7 +357,7 @@ public final class ClickGui extends Screen {
 		float sc = scroll.get();
 
 		if (list.isEmpty()) {
-			String msg = query.isEmpty() ? "Nothing here yet" : "No modules match “" + query + "”";
+			String msg = query.isEmpty() ? "Nothing here yet" : Lang.tr("No modules match “%s”", query);
 			Component c = Type.small(msg);
 			Ui.text(g, c, cx + cw / 2f - Ui.textWidth(c) / 2f, (top + bottom) / 2f - 4, Anim.white(a * 0.4f));
 			return;
@@ -387,7 +391,7 @@ public final class ClickGui extends Screen {
 		Ui.textClipped(g, Type.body(m.name), x + 12, y + 8, textW, Anim.white(a));
 		if (keybinds()) {
 			Module twin = m.key() == 0 ? null : Modules.all().stream().filter(o -> o != m && o.canToggle() && o.key() == m.key()).findFirst().orElse(null);
-			String note = twin != null ? "Same key as " + twin.name.getString() : m.holds() ? "Hold" : "Switches on and off";
+			String note = twin != null ? Lang.tr("Same key as %s", Lang.tr(twin.name.getString())) : m.holds() ? "Hold" : "Switches on and off";
 			Ui.textClipped(g, Type.small(note), x + 12, y + 23, textW, Anim.white(a * (twin != null ? 0.95f : 0.55f)));
 			keyPill(g, m.key(), binding == m, right, y + 12, a);
 			if (interactive) hit(x, y, w, CARD_H, () -> binding = binding == m ? null : m);
@@ -511,6 +515,18 @@ public final class ClickGui extends Screen {
 					}
 					y += 36;
 				}
+				case Setting.Action act -> {
+					float ry = y;
+					rowBox(g, x, ry, w, 30, a, row);
+					Ui.text(g, Type.body(s.name), x + 12, ry + 11, Anim.white(ra * 0.9f));
+					Component c = Type.small(act.button.get());
+					float bw = anim(act, Ui.textWidth(c) + 24, 20f), bx = x + w - 8 - bw, hv = anim(act.id + ":button", live && Ui.inside(mx, my, x, ry, w, 30) ? 1 : 0, 16f);
+					Glass.fill(g, bx, ry + 5, bw, 20, 10, Anim.white(ra * (0.07f + 0.09f * hv)));
+					Glass.stroke(g, bx, ry + 5, bw, 20, 10, Anim.white(ra * (0.14f + 0.2f * hv)));
+					Ui.text(g, c, bx + bw / 2 - Ui.textWidth(c) / 2, ry + 11.5f, Anim.white(ra * (0.8f + 0.2f * hv)));
+					if (live) hit(x, ry, w, 30, act.run);
+					y += 36;
+				}
 				case Setting.Items it -> {
 					y += 6 + picker(g, it, x, y, w, a, ra, row, mx, my, live);
 				}
@@ -527,7 +543,7 @@ public final class ClickGui extends Screen {
 						boolean hover = live && Ui.inside(mx, my, fx, ry + 5, fw, 20);
 						Glass.fill(g, fx, ry + 5, fw, 20, 10, Anim.white(ra * (hover ? 0.07f : 0.05f)));
 						Glass.stroke(g, fx, ry + 5, fw, 20, 10, Anim.white(ra * 0.12f));
-						Ui.textClipped(g, Type.small(tx.get().isEmpty() ? tx.hint : tx.get()), fx + 12, ry + 11, fw - 24, Anim.white(ra * (tx.get().isEmpty() ? 0.38f : 0.95f)));
+						Ui.textClipped(g, tx.get().isEmpty() ? Type.small(tx.hint) : Type.SMALL.raw(tx.get()), fx + 12, ry + 11, fw - 24, Anim.white(ra * (tx.get().isEmpty() ? 0.38f : 0.95f)));
 					}
 					if (live) hit(x, ry, w, 30, () -> edit(tx));
 					y += 36;
@@ -636,7 +652,7 @@ public final class ClickGui extends Screen {
 			float k = anim("particle:" + particleName(p), on ? 1 : 0, 18f);
 			Glass.fill(g, cx, cy, cell - 4, high - 3, 5, Anim.white(ra * (0.02f + (hover ? 0.05f : 0) + 0.05f * k)));
 			Glass.fill(g, cx + 6, cy + 6, 4, 4, 2, Anim.white(ra * (0.15f + 0.8f * k)));
-			Ui.textClipped(g, Type.small(particleName(p)), cx + 15, cy + 4.5f, cell - 24, Anim.white(ra * (0.35f + 0.55f * k)));
+			Ui.textClipped(g, Type.SMALL.raw(particleName(p)), cx + 15, cy + 4.5f, cell - 24, Anim.white(ra * (0.35f + 0.55f * k)));
 			if (live) hit(cx, cy, cell - 4, high - 3, () -> {
 				it.toggle(p);
 				if (typing) editing = it;
@@ -711,8 +727,21 @@ public final class ClickGui extends Screen {
 		float bh = anim("back", backHover ? 1f : 0f, 18f);
 		Ui.text(g, Type.icon(ICON_BACK), x - 1 - 2 * bh, hy + 5, Anim.white(a * (0.5f + 0.5f * bh)));
 		if (live) hit(x - 4, hy, 20, 24, this::closePanel);
+		float room = w - 20;
+		if (Codes.shares(m)) {
+			Component c = Type.small(System.currentTimeMillis() - codeAt < 2000 ? "Copied" : "Copy code");
+			float bw = Ui.textWidth(c) + 20, bx = x + w - bw, hv = anim("code", live && Ui.inside(mx, my, bx, hy + 1, bw, 20) ? 1f : 0f, 16f);
+			Glass.fill(g, bx, hy + 1, bw, 20, 10, Anim.white(a * (0.05f + 0.08f * hv)));
+			Glass.stroke(g, bx, hy + 1, bw, 20, 10, Anim.white(a * (0.1f + 0.2f * hv)));
+			Ui.text(g, c, bx + 10, hy + 7.5f, Anim.white(a * (0.6f + 0.4f * hv)));
+			if (live) hit(bx, hy + 1, bw, 20, () -> {
+				minecraft.keyboardHandler.setClipboard(Codes.make(m));
+				codeAt = System.currentTimeMillis();
+			});
+			room -= bw + 10;
+		}
 		Ui.text(g, Type.title(m.name), x + 16, hy + 2, Anim.white(a));
-		Ui.textClipped(g, Type.small(m.description), x + 16, hy + 16, w - 20, Anim.white(a * 0.55f));
+		Ui.textClipped(g, Type.small(m.description), x + 16, hy + 16, room, Anim.white(a * 0.55f));
 	}
 
 	private float rowStagger(int row) {

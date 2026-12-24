@@ -27,7 +27,7 @@ final class Afk {
 		Glass.fill(g, 0, 0, w, h, 0, Anim.alpha(t * 0.7f) << 24 | 0x050507);
 		line(g, Face.DISPLAY_SEMIBOLD, 56, LocalTime.now().format(TIME), w, h / 2f - 50 + (1 - t) * 10, t);
 		long min = idle / 60_000;
-		line(g, Face.MEDIUM, 10, "Away for " + (min < 60 ? min + " min" : min / 60 + " h " + min % 60 + " min"), w, h / 2f + 18, t * 0.55f);
+		line(g, Face.MEDIUM, 10, Lang.tr("Away for %s", Lang.tr(min < 60 ? min + " min" : min / 60 + " h " + min % 60 + " min")), w, h / 2f + 18, t * 0.55f);
 	}
 
 	private static void line(GuiGraphicsExtractor g, Face f, float size, String s, float w, float y, float a) {

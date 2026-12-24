@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.module.Setting;
 import dev.nyxclient.ui.Anim;
@@ -56,7 +57,8 @@ public abstract class TextHud extends HudModule {
 		int i = preview ? 1 : 0;
 		long now = System.nanoTime();
 		if (madeAt[i] == 0 || now - madeAt[i] > 33_000_000) {
-			made[i] = text(preview);
+			String t = text(preview);
+			made[i] = t == null ? null : Lang.tr(t);
 			madeAt[i] = now;
 		}
 		return made[i];

@@ -34,8 +34,10 @@ public final class Config {
 	}
 
 	public static void load() {
+		Codes.defaults(tree());
 		read(FILE, false);
 		dirty = false;
+		if (!Files.exists(FILE)) Modules.INTERFACE.guided.set(false);
 	}
 
 	private static Path profile(String name) {
@@ -71,6 +73,11 @@ public final class Config {
 		JsonObject modules = root.has("modules") && root.get("modules").isJsonObject() ? root.getAsJsonObject("modules") : new JsonObject();
 		if (!root.has("version") || root.get("version").getAsInt() < 2) moved(modules);
 		if (live) StreamGuard.forget();
+		apply(modules, live);
+	}
+
+	/** Modules that aren't mentioned stay as they are. */
+	static void apply(JsonObject modules, boolean live) {
 		for (Module m : Modules.all()) {
 			if (live && shared(m) || !modules.has(m.id) || !modules.get(m.id).isJsonObject()) continue;
 			JsonObject o = modules.getAsJsonObject(m.id);
@@ -144,20 +151,25 @@ public final class Config {
 		if (dirty) Saver.now(FILE, json());
 	}
 
-	private static String json() {
+	/** Every module as it is right now. */
+	static JsonObject tree() {
 		JsonObject modules = new JsonObject();
 		for (Module m : Modules.all()) {
 			JsonObject o = new JsonObject();
 			o.addProperty("enabled", m.enabled() || StreamGuard.paused(m));
 			o.addProperty("key", m.key());
 			JsonObject settings = new JsonObject();
-			for (Setting<?> s : m.settings) settings.add(s.id, s.save());
+			for (Setting<?> s : m.settings) if (!(s instanceof Setting.Action)) settings.add(s.id, s.save());
 			o.add("settings", settings);
 			modules.add(m.id, o);
 		}
+		return modules;
+	}
+
+	private static String json() {
 		JsonObject root = new JsonObject();
 		root.addProperty("version", 2);
-		root.add("modules", modules);
+		root.add("modules", tree());
 		return GSON.toJson(root);
 	}
 }

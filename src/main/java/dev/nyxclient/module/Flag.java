@@ -10,6 +10,10 @@ public class Flag extends Module {
 		return add(new Setting.Toggle(id, name, value));
 	}
 
+	public final Setting.Action action(String id, String name, java.util.function.Supplier<String> button, Runnable run) {
+		return add(new Setting.Action(id, name, button, run));
+	}
+
 	public final Setting.Slider slider(String id, String name, float value, float min, float max, float step, String suffix) {
 		return add(new Setting.Slider(id, name, value, min, max, step, suffix));
 	}

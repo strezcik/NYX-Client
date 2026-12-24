@@ -64,7 +64,7 @@ abstract class DeathScreenMixin extends Screen {
 		Ui.push(g);
 		nyx$line(g, Face.DISPLAY_BOLD, 34, title.getString(), cx, y - 84 + (1f - t) * 8f, t);
 		if (causeOfDeath != null) nyx$line(g, Face.MEDIUM, 12, causeOfDeath.getString(), cx, y - 40, t * 0.9f);
-		String where = CoordSpoof.x(player.getBlockX()) + "  " + player.getBlockY() + "  " + CoordSpoof.z(player.getBlockZ()) + "   \u00b7   score " + player.getScore();
+		String where = CoordSpoof.x(player.getBlockX()) + "  " + player.getBlockY() + "  " + CoordSpoof.z(player.getBlockZ()) + "   \u00b7   " + dev.nyxclient.ui.Lang.tr("score " + player.getScore());
 		nyx$line(g, Face.MEDIUM, 10, where, cx, y - 22, t * 0.5f);
 		float ready = Anim.clamp01((delayTicker + a) / 20f);
 		if (ready < 1f) VanillaStyle.bar(g, cx - 60, y - 5, 120, 2, ready, t);

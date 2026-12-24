@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.Setting;
 import java.util.HashMap;
 import java.util.Map;
@@ -23,7 +24,7 @@ public final class Totems extends TextHud {
 	public void popped(@Nullable Entity e) {
 		if (!enabled() || !(e instanceof Player p)) return;
 		int n = pops.merge(p.getUUID(), 1, Integer::sum);
-		if (chat.get() && p != Minecraft.getInstance().player) tell(p.getScoreboardName() + " used " + count(n));
+		if (chat.get() && p != Minecraft.getInstance().player) tell(Lang.tr("%s used %s", p.getScoreboardName(), Lang.tr(count(n))));
 	}
 
 	private static String count(int n) {
@@ -45,7 +46,7 @@ public final class Totems extends TextHud {
 		for (Player p : level.players()) {
 			if (!p.isDeadOrDying()) continue;
 			Integer n = pops.remove(p.getUUID());
-			if (n != null && chat.get() && p != Minecraft.getInstance().player) tell(p.getScoreboardName() + " died after " + count(n));
+			if (n != null && chat.get() && p != Minecraft.getInstance().player) tell(Lang.tr("%s died after %s", p.getScoreboardName(), Lang.tr(count(n))));
 		}
 	}
 

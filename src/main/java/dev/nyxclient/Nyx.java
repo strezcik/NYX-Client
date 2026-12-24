@@ -26,8 +26,11 @@ public final class Nyx implements ClientModInitializer {
 	public static final String ID = "nyxclient";
 
 	private static final KeyMapping.Category KEYS = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ID, "nyx"));
-	private static final KeyMapping OPEN_MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nyxclient.menu", InputConstants.KEY_RSHIFT, KEYS));
-	private static final KeyMapping EDIT_HUD = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nyxclient.hud", InputConstants.KEY_RCONTROL, KEYS));
+	public static final KeyMapping OPEN_MENU = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nyxclient.menu", InputConstants.KEY_RSHIFT, KEYS));
+	public static final KeyMapping EDIT_HUD = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nyxclient.hud", InputConstants.KEY_RCONTROL, KEYS));
+
+	/** H is free in Minecraft. */
+	public static final KeyMapping FRIENDS = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.nyxclient.friends", InputConstants.KEY_H, KEYS));
 
 	private int ticks;
 
@@ -43,6 +46,7 @@ public final class Nyx implements ClientModInitializer {
 		Previews.init();
 		Config.load();
 		Stats.load();
+		dev.nyxclient.host.WorldHost.init();
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
 		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> Text.warmUp());
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
@@ -62,9 +66,14 @@ public final class Nyx implements ClientModInitializer {
 		if (Modules.SPOTIFY.enabled()) Modules.SPOTIFY.pressed(key);
 	}
 
+	/** What a key mapping is set to. */
+	public static int key(KeyMapping k) {
+		return ((dev.nyxclient.mixin.KeyMappingAccess) k).nyx$key().getValue();
+	}
+
 	/** F3 is held: what is pressed now belongs to one of Minecraft's F3 combinations. */
 	private static boolean debugKeyDown(int pressed) {
-		int f3 = ((dev.nyxclient.mixin.KeyMappingAccess) Minecraft.getInstance().options.keyDebugModifier).nyx$key().getValue();
+		int f3 = key(Minecraft.getInstance().options.keyDebugModifier);
 		return pressed != f3 && f3 > 0 && InputConstants.isKeyDown(f3);
 	}
 
@@ -75,9 +84,14 @@ public final class Nyx implements ClientModInitializer {
 		while (EDIT_HUD.consumeClick()) {
 			if (mc.gui.screen() == null && mc.player != null) mc.gui.setScreen(new HudEditor(null));
 		}
+		while (FRIENDS.consumeClick()) {
+			if (mc.gui.screen() == null && dev.nyxclient.host.WorldHost.state() != dev.nyxclient.host.WorldHost.State.CLOSED) mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxHostScreen(null));
+		}
 		for (Module m : Modules.all()) {
 			if (m.holds()) m.setHeld(m.enabled() && mc.player != null && mc.gui.screen() == null && m.key() != 0 && InputConstants.isKeyDown(m.key()) && (m.held() || !debugKeyDown(m.key())));
 		}
+		dev.nyxclient.host.WorldHost.tick(mc);
+		dev.nyxclient.ui.Lang.tick(mc);
 		Stats.tick(mc);
 		Combat.track();
 		ChatExtras.tick();
@@ -91,6 +105,7 @@ public final class Nyx implements ClientModInitializer {
 		dev.nyxclient.ui.CoordSpoof.tick(mc);
 		dev.nyxclient.ui.WorldFx.tick(mc);
 		dev.nyxclient.ui.Glint.tick(mc);
+		Modules.AUTO_RECONNECT.track(mc);
 		Modules.HIT_COLOR.apply(mc);
 		for (Module m : Modules.all()) {
 			if (m.enabled()) m.tick();

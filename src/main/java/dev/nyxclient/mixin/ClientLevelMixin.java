@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.ui.BlockFx;
 import dev.nyxclient.ui.Savings;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -13,6 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class ClientLevelMixin {
 	@Inject(method = {"sendBlockUpdated", "setBlocksDirty"}, at = @At("HEAD"), cancellable = true)
 	private void nyx$later(BlockPos pos, BlockState old, BlockState state, CallbackInfo ci) {
-		if (Savings.later(pos, old, state)) ci.cancel();
+		if (BlockFx.later(pos, old, state) || Savings.later(pos, old, state)) ci.cancel();
 	}
 }

@@ -10,24 +10,15 @@ import dev.nyxclient.module.Setting;
 import dev.nyxclient.ui.Anim;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
-import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
-import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.ConnectScreen;
 import net.minecraft.client.gui.screens.DeathScreen;
-import net.minecraft.client.gui.screens.DisconnectedScreen;
-import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.multiplayer.resolver.ServerAddress;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
@@ -334,45 +325,6 @@ public final class Help {
 				spots.add(feet.above(2));
 			}
 			build(spots, Math.round(each.get()));
-		}
-	}
-
-	static final class AutoReconnect extends Flag {
-		final Setting.Slider delay = slider("delay", "Wait", 5, 1, 60, 1, " s");
-		private @Nullable ServerData last;
-		private @Nullable Button button;
-		private int left;
-
-		AutoReconnect() {
-			super("auto_reconnect", Category.PLAYER, "Auto Reconnect", "Joins the server again after you were disconnected", false);
-			ScreenEvents.AFTER_INIT.register((mc, screen, w, h) -> {
-				button = null;
-				if (!enabled() || last == null || !(screen instanceof DisconnectedScreen)) return;
-				if (left <= 0) left = Math.round(delay.get() * 20);
-				button = Button.builder(text(), b -> join()).bounds(w / 2 - 100, h - 34, 200, 20).build();
-				Screens.getWidgets(screen).add(button);
-			});
-		}
-
-		private Component text() {
-			return Component.literal("Reconnecting in " + Mth.ceil(left / 20f) + " s");
-		}
-
-		private void join() {
-			ServerData to = last;
-			left = 0;
-			ConnectScreen.startConnecting(new TitleScreen(), mc(), ServerAddress.parseString(to.ip), to, false, null);
-		}
-
-		@Override
-		public void tick() {
-			if (mc().player != null && mc().getCurrentServer() != null) last = mc().getCurrentServer();
-			if (!(mc().gui.screen() instanceof DisconnectedScreen) || button == null) {
-				left = 0;
-				return;
-			}
-			if (--left <= 0) join();
-			else button.setMessage(text());
 		}
 	}
 

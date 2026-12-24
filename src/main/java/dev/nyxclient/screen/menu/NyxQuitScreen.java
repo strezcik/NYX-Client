@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
 import dev.nyxclient.ui.Ui;
@@ -49,8 +50,9 @@ public final class NyxQuitScreen extends Screen {
 		float mw = Text.width(Face.DISPLAY_BOLD, size, "NYX", tracking);
 		float rise = (1f - alpha) * 6f;
 		Text.draw(g, Face.DISPLAY_BOLD, size, "NYX", w / 2f - mw / 2f, h / 2f - size * 0.75f + rise, Anim.white(alpha), tracking);
-		float qw = Text.width(Face.MEDIUM, 9f, "QUITTING", 0.4f);
-		Text.draw(g, Face.MEDIUM, 9f, "QUITTING", w / 2f - qw / 2f, h / 2f + size * 0.42f + rise, Anim.white(alpha * 0.5f), 0.4f);
+		String quitting = Lang.tr("QUITTING");
+		float qw = Text.width(Face.MEDIUM, 9f, quitting, 0.4f);
+		Text.draw(g, Face.MEDIUM, 9f, quitting, w / 2f - qw / 2f, h / 2f + size * 0.42f + rise, Anim.white(alpha * 0.5f), 0.4f);
 		g.pose().popMatrix();
 	}
 }

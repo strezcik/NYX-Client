@@ -121,8 +121,8 @@ public final class WorldTags {
 	}
 
 	private static String extra(Minecraft mc, Entity e) {
-		StringBuilder b = new StringBuilder(Modules.FRIENDS.is(e) ? "friend" : "");
-		if (Modules.TAGS_HEALTH.get() && e instanceof LivingEntity l) b.append(b.isEmpty() ? "" : "  ").append((int) Math.ceil(l.getHealth() + l.getAbsorptionAmount())).append(" hp");
+		StringBuilder b = new StringBuilder(Modules.FRIENDS.is(e) ? Lang.tr("friend") : "");
+		if (Modules.TAGS_HEALTH.get() && e instanceof LivingEntity l) b.append(b.isEmpty() ? "" : "  ").append(Lang.tr((int) Math.ceil(l.getHealth() + l.getAbsorptionAmount()) + " hp"));
 		if (Modules.TAGS_PING.get() && e instanceof Player && mc.getConnection() != null) {
 			var info = mc.getConnection().getPlayerInfo(e.getUUID());
 			if (info != null && info.getLatency() > 0) b.append(b.isEmpty() ? "" : "  ").append(info.getLatency()).append(" ms");

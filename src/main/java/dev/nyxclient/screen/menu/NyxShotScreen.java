@@ -206,13 +206,13 @@ public final class NyxShotScreen extends NyxMenu {
 		Glass.stroke(g, x, y, pw, ph, 12, Anim.white(t * 0.2f));
 		hit(x, y, pw, ph, () -> {
 		});
-		Component name = Type.small(open.getFileName().toString());
+		Component name = Type.SMALL.raw(open.getFileName().toString());
 		Ui.text(g, name, w / 2f - Ui.textWidth(name) / 2f, y + ph + 8, Anim.white(t * 0.5f));
 		boolean confirm = System.currentTimeMillis() - confirmAt < 3000, copied = System.currentTimeMillis() - copiedAt < 2000;
 		Path file = open;
 		actionBar(g, w / 2f, h - 54, List.of(
 			new Action(ICON_ARROW_LEFT, "Newer", files != null && files.indexOf(file) > 0, false, () -> browse(-1)),
-			new Action(copied ? ICON_CHECK : COPY, copied ? "Copied" : "Copy", true, true, () -> copy(file)),
+			new Action(copied ? ICON_CHECK : COPY, copied ? "Copied" : "Copy", true, true, () -> dev.nyxclient.ui.Shots.copy(file, () -> copiedAt = System.currentTimeMillis())),
 			new Action(IMAGES, "Open", true, false, () -> Blaze3D.openPath(file)),
 			new Action(confirm ? ICON_CHECK : ICON_TRASH, confirm ? "Delete for good?" : "Delete", true, false, () -> delete(file)),
 			new Action(ICON_ARROW_RIGHT, "Older", files != null && files.indexOf(file) < files.size() - 1, false, () -> browse(1))), t);
@@ -242,31 +242,6 @@ public final class NyxShotScreen extends NyxMenu {
 		files.remove(file);
 		if (files.isEmpty()) openWanted = false;
 		else open = files.get(Math.min(i, files.size() - 1));
-	}
-
-	/** Puts the picture on the clipboard, both as an image and as a file, so it pastes anywhere. */
-	private void copy(Path file) {
-		if (Util.getPlatform() != Util.OS.WINDOWS) {
-			// shortcut: copies only the path outside Windows, add xclip / osascript when someone needs it.
-			minecraft.keyboardHandler.setClipboard(file.toAbsolutePath().toString());
-			copiedAt = System.currentTimeMillis();
-			return;
-		}
-		Util.ioPool().execute(() -> {
-			try {
-				ProcessBuilder b = new ProcessBuilder("powershell", "-NoProfile", "-STA", "-Command",
-					"Add-Type -AssemblyName System.Windows.Forms,System.Drawing;"
-						+ "$d=New-Object Windows.Forms.DataObject;$i=[Drawing.Image]::FromFile($env:NYX_SHOT);$d.SetImage($i);"
-						+ "$f=New-Object Collections.Specialized.StringCollection;[void]$f.Add($env:NYX_SHOT);$d.SetFileDropList($f);"
-						+ "[Windows.Forms.Clipboard]::SetDataObject($d,$true)");
-				b.environment().put("NYX_SHOT", file.toAbsolutePath().toString());
-				int code = b.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD).start().waitFor();
-				if (code == 0) minecraft.execute(() -> copiedAt = System.currentTimeMillis());
-				else LOG.warn("Copying {} failed with code {}", file, code);
-			} catch (Exception e) {
-				LOG.warn("Couldn't copy {}", file, e);
-			}
-		});
 	}
 
 	@Override

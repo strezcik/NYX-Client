@@ -1,5 +1,8 @@
 package dev.nyxclient.mixin;
 
+import org.spongepowered.asm.mixin.Shadow;
+import dev.nyxclient.ui.KillFx;
+import dev.nyxclient.ui.BlockFx;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import dev.nyxclient.ui.Instant;
@@ -31,6 +34,23 @@ abstract class GameModeMixin {
 		if (cir.getReturnValueZ()) Stats.count("broken", 1);
 	}
 
+	@WrapMethod(method = "destroyBlock")
+	private boolean nyx$shrink(BlockPos pos, Operation<Boolean> original) {
+		var level = net.minecraft.client.Minecraft.getInstance().level;
+		var was = level.getBlockState(pos);
+		boolean broke = original.call(pos);
+		if (broke) BlockFx.broke(pos, was);
+		return broke;
+	}
+
+	@Shadow
+	private float destroyProgress;
+
+	@Inject(method = "continueDestroyBlock", at = @At("RETURN"))
+	private void nyx$mining(BlockPos pos, net.minecraft.core.Direction side, CallbackInfoReturnable<Boolean> cir) {
+		BlockFx.mining(pos, destroyProgress);
+	}
+
 	@Inject(method = "useItemOn", at = @At("HEAD"))
 	private void nyx$placing(LocalPlayer player, InteractionHand hand, BlockHitResult hit, CallbackInfoReturnable<InteractionResult> cir) {
 		nyx$block = player.getItemInHand(hand).getItem() instanceof BlockItem;
@@ -45,6 +65,7 @@ abstract class GameModeMixin {
 	private void nyx$hit(Player player, Entity entity, CallbackInfo ci) {
 		Stats.attacked(entity);
 		dev.nyxclient.module.hud.Combat.attacked(entity);
+		KillFx.hit(entity);
 	}
 
 	@Inject(method = "attack", at = @At("RETURN"))
@@ -55,7 +76,13 @@ abstract class GameModeMixin {
 	@WrapMethod(method = "performUseItemOn")
 	private InteractionResult nyx$anchor(LocalPlayer player, InteractionHand hand, BlockHitResult hit, Operation<InteractionResult> original) {
 		var before = player.level().getBlockState(hit.getBlockPos());
-		InteractionResult result = original.call(player, hand, hit);
+		InteractionResult result;
+		BlockFx.placing(true);
+		try {
+			result = original.call(player, hand, hit);
+		} finally {
+			BlockFx.placing(false);
+		}
 		Instant.used(hit.getBlockPos(), before, result);
 		return result;
 	}

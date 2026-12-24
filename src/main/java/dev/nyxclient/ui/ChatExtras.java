@@ -127,7 +127,7 @@ public final class ChatExtras {
 	}
 
 	private static float tabWidth(int i) {
-		return Text.width(Face.SEMIBOLD, 6.5f, TABS[i], 0) + 10;
+		return Text.width(Face.SEMIBOLD, 6.5f, Lang.tr(TABS[i]), 0) + 10;
 	}
 
 	/** The tab row, or the calculator's answer in its place, over the chat bar. */
@@ -148,7 +148,7 @@ public final class ChatExtras {
 			boolean hover = Ui.inside(mx, my, x, y, w, 11), on = i == tab;
 			Glass.fill(g, x, y, w, 11, 5.5f, on ? Palette.accent(o * 0.95f) : Anim.alpha(o * 0.72f) << 24 | 0x0B0B0E);
 			if (!on) Glass.stroke(g, x, y, w, 11, 5.5f, Anim.white(o * (hover ? 0.4f : 0.16f)));
-			Text.draw(g, Face.SEMIBOLD, 6.5f, TABS[i], x + 5, y + 1.6f, on ? Anim.alpha(o) << 24 | 0x0B0B0E : Anim.white(o * (hover ? 1f : 0.7f)), 0);
+			Text.draw(g, Face.SEMIBOLD, 6.5f, Lang.tr(TABS[i]), x + 5, y + 1.6f, on ? Anim.alpha(o) << 24 | 0x0B0B0E : Anim.white(o * (hover ? 1f : 0.7f)), 0);
 			x += w + 3;
 		}
 	}
@@ -185,7 +185,7 @@ public final class ChatExtras {
 		int i = Mth.floor((Mth.floor((h - 40) / scale) - my / scale) / entry);
 		if (i < 0 || i >= component.getLinesPerPage() || i + chat.nyx$scroll() >= chat.nyx$lines().size()) return false;
 		mc.keyboardHandler.setClipboard(chat.nyx$lines().get(i + chat.nyx$scroll()).parent().content().getString());
-		mc.gui.hud.setOverlayMessage(Component.literal("Message copied"), false);
+		mc.gui.hud.setOverlayMessage(Component.literal(Lang.tr("Message copied")), false);
 		return true;
 	}
 
@@ -201,7 +201,7 @@ public final class ChatExtras {
 				double x = w.length > 2 ? Double.parseDouble(w[1]) : p == null ? 0 : CoordSpoof.x(p.getBlockX());
 				double z = w.length > 2 ? Double.parseDouble(w[w.length - 1]) : p == null ? 0 : CoordSpoof.z(p.getBlockZ());
 				double f = toNether ? 1 / 8.0 : 8;
-				return (toNether ? "Nether  " : "Overworld  ") + Mth.floor(x * f) + "  " + Mth.floor(z * f);
+				return Lang.tr(toNether ? "Nether" : "Overworld") + "  " + Mth.floor(x * f) + "  " + Mth.floor(z * f);
 			} catch (NumberFormatException e) {
 				return null;
 			}

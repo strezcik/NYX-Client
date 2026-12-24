@@ -1,5 +1,7 @@
 package dev.nyxclient.module.impl;
 
+import dev.nyxclient.ui.Lang;
+import dev.nyxclient.module.Codes;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.Config;
 import dev.nyxclient.module.Flag;
@@ -19,13 +21,51 @@ public final class Profiles extends Flag {
 	private final Setting.Key[] keys = new Setting.Key[SLOTS];
 	private @Nullable String current;
 	private String server = "";
+	private final Setting.Action undo;
+	private long copied, asked, refused, used;
 
 	public Profiles() {
-		super("profiles", Category.INTERFACE, "Profiles", "Four setups to switch between, by key or by server", false);
+		super("profiles", Category.INTERFACE, "Profiles", "Four setups to switch between, and codes to share them", false);
+		action("copy", "Setup code of everything", () -> fresh(copied) ? "Copied" : "Copy", () -> {
+			Minecraft.getInstance().keyboardHandler.setClipboard(Codes.make(null));
+			copied = System.currentTimeMillis();
+		});
+		action("paste", "Use the code you copied", this::pasteLabel, this::paste);
+		undo = action("undo", "Go back to before the last code", () -> "Undo", this::undo);
+		undo.hidden = true;
 		for (int i = 0; i < SLOTS; i++) {
 			names[i] = text("name" + i, "Name " + (i + 1), NAMES[i], "Name", 24);
 			keys[i] = key("key" + i, "Key " + (i + 1), 0);
 			servers[i] = text("server" + i, "Use on server " + (i + 1), "", "play.example.net", 200);
+		}
+	}
+
+	private static boolean fresh(long since) {
+		return System.currentTimeMillis() - since < 3000;
+	}
+
+	private String pasteLabel() {
+		return fresh(refused) ? "No code found" : fresh(used) ? "Done" : fresh(asked) ? "Replace settings?" : "Paste";
+	}
+
+	private void undo() {
+		Codes.undo();
+		undo.hidden = true;
+	}
+
+	/** Asks once more: a code can change every setting. */
+	private void paste() {
+		var code = Codes.read(Minecraft.getInstance().keyboardHandler.getClipboard());
+		long now = System.currentTimeMillis();
+		if (code == null) refused = now;
+		else if (!fresh(asked)) {
+			asked = now;
+			refused = used = 0;
+		} else {
+			asked = 0;
+			used = now;
+			Codes.use(code);
+			undo.hidden = false;
 		}
 	}
 
@@ -49,6 +89,6 @@ public final class Profiles extends Flag {
 		if (active.get().equals(current)) return;
 		Config.switchProfile(current, active.get());
 		current = active.get();
-		mc.gui.hud.setOverlayMessage(Component.literal("Profile: " + names[active.index()].get()), false);
+		mc.gui.hud.setOverlayMessage(Component.literal(Lang.tr("Profile: %s", names[active.index()].get())), false);
 	}
 }

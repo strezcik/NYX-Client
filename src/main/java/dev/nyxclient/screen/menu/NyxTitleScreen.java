@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.ui.Lang;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -92,7 +93,7 @@ public final class NyxTitleScreen extends NyxMenu {
 			pen += Text.width(Face.DISPLAY_BOLD, MARK_SIZE, letter, 0) + MARK_TRACKING * MARK_SIZE;
 		}
 		float ft = stagger(3);
-		Text.draw(g, Face.MEDIUM, 7.5f, "VISUAL CLIENT", x0 + 4, markY + MARK_SIZE * 1.04f, Anim.white(ft * 0.45f), 0.38f);
+		Text.draw(g, Face.MEDIUM, 7.5f, Lang.tr("VISUAL CLIENT"), x0 + 4, markY + MARK_SIZE * 1.04f, Anim.white(ft * 0.45f), 0.38f);
 
 		// Menu.
 		List<Item> items = items();
@@ -131,14 +132,14 @@ public final class NyxTitleScreen extends NyxMenu {
 			}
 			float alpha = it.enabled ? 0.66f + 0.34f * hv : 0.25f;
 			Text.icon(g, it.icon, 15, x0 + 8 + 2 * hv, y + ih / 2f, Anim.white(f * alpha * (0.55f + 0.45f * hv)));
-			Text.draw(g, Face.DISPLAY_MEDIUM, 15, it.label, x0 + 28 + 5 * hv, y + ih / 2f - 9.5f, Anim.white(f * alpha), 0);
+			Text.draw(g, Face.DISPLAY_MEDIUM, 15, Lang.tr(it.label), x0 + 28 + 5 * hv, y + ih / 2f - 9.5f, Anim.white(f * alpha), 0);
 			Text.icon(g, ICON_ARROW_RIGHT, 14, bx + iw - 22 - 6 * (1 - hv), y + ih / 2f, Anim.white(f * hv * 0.85f));
 			if (it.enabled) hit(bx, y, iw, ih, it.run);
 		}
 
 		profile(g, w, t);
 		utilities(g, x0, h);
-		Component v = Type.small(VERSIONS);
+		Component v = Type.SMALL.raw(VERSIONS);
 		Ui.text(g, v, w - 32 - Ui.textWidth(v), h - 30, Anim.white(stagger(10) * 0.32f));
 	}
 
@@ -146,7 +147,7 @@ public final class NyxTitleScreen extends NyxMenu {
 	private void profile(GuiGraphicsExtractor g, float w, float t) {
 		float f = stagger(8);
 		String name = minecraft.getUser().getName();
-		Component nc = Type.body(name);
+		Component nc = Type.BODY.raw(name);
 		float cw = 30 + 10 + Ui.textWidth(nc) + 16;
 		float x = w - 32 - cw, y = 28, ch = 38;
 		float hv = anim("profile", hover(x, y, cw, ch) || card.open, 10f);

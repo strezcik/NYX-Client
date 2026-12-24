@@ -45,13 +45,18 @@ public final class NyxPauseScreen extends Screen {
 		after = null;
 		open.snap(0f).to(1f);
 		rows = 0;
-		cardH = HEADER + 5 * ROW_H + 4 * GAP + PAD;
+		boolean server = Modules.RECONNECT.enabled() && !minecraft.isLocalServer() && minecraft.getCurrentServer() != null && !minecraft.getCurrentServer().isRealm();
+		boolean host = Modules.HOSTING.enabled() && minecraft.hasSingleplayerServer();
+		int count = 5 + (server ? 1 : 0) + (host ? 1 : 0);
+		cardH = HEADER + count * ROW_H + (count - 1) * GAP + PAD;
 		cardX = (width - CARD_W) / 2;
 		cardY = (height - cardH) / 2;
 		row(Component.translatable("menu.returnToGame"), false, r -> close(null));
 		row(Component.translatable("menu.options"), false, r -> close(new OptionsScreen(this, minecraft.options)));
 		row(Component.literal("Screenshots"), false, r -> close(new dev.nyxclient.screen.menu.NyxShotScreen(this)));
+		if (host) row(Component.literal(dev.nyxclient.host.WorldHost.state() == dev.nyxclient.host.WorldHost.State.OPEN ? "Open to friends: on" : "Open to friends"), false, r -> close(new dev.nyxclient.screen.menu.NyxHostScreen(this)));
 		row(Component.translatable("menu.game"), false, r -> openVanilla());
+		if (server) row(Component.literal("Reconnect"), false, r -> dev.nyxclient.module.impl.AutoReconnect.rejoin(minecraft));
 		row(CommonComponents.disconnectButtonLabel(minecraft.isLocalServer()), true, r -> {
 			r.active = false;
 			minecraft.getReportingContext().draftReportHandled(minecraft, this, () -> minecraft.disconnectFromWorld(ClientLevel.DEFAULT_QUIT_MESSAGE), true);

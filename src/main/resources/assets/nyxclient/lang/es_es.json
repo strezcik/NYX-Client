@@ -1,0 +1,12 @@
+{
+	"key.nyxclient.menu": "Abrir el menú de Nyx",
+	"key.nyxclient.hud": "Editar el HUD",
+	"key.category.nyxclient.nyx": "Nyx",
+	"key.nyxclient.friends": "Amigos y solicitudes para entrar",
+	"nyxclient.host.closed": "Este mundo ya no está abierto",
+	"nyxclient.host.unproven": "No se pudo confirmar tu cuenta. Reinicia el juego e inténtalo de nuevo",
+	"nyxclient.host.banned": "Estás baneado de este mundo",
+	"nyxclient.host.refused": "El anfitrión ha dicho que no",
+	"nyxclient.host.silent": "El anfitrión no ha respondido. Inténtalo de nuevo en un momento",
+	"nyxclient.host.removed": "El anfitrión te ha sacado del mundo"
+}

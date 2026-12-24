@@ -1,0 +1,12 @@
+{
+	"key.nyxclient.menu": "Nyx menüsünü aç",
+	"key.nyxclient.hud": "HUD'u düzenle",
+	"key.category.nyxclient.nyx": "Nyx",
+	"key.nyxclient.friends": "Arkadaşlar ve katılma istekleri",
+	"nyxclient.host.closed": "Bu dünya artık açık değil",
+	"nyxclient.host.unproven": "Hesabın doğrulanamadı. Oyunu yeniden başlatıp tekrar dene",
+	"nyxclient.host.banned": "Bu dünyadan yasaklandın",
+	"nyxclient.host.refused": "Ev sahibi reddetti",
+	"nyxclient.host.silent": "Ev sahibi yanıt vermedi. Birazdan tekrar dene",
+	"nyxclient.host.removed": "Ev sahibi seni dünyadan çıkardı"
+}

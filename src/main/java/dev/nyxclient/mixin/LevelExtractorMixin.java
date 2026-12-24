@@ -18,6 +18,18 @@ abstract class LevelExtractorMixin {
 	@Inject(method = "extract", at = @At("HEAD"))
 	private void nyx$begin(DeltaTracker delta, Camera camera, float partialTicks, CallbackInfo ci) {
 		WorldTags.clearNames();
+		dev.nyxclient.ui.BlockFx.frame();
+	}
+
+	/** A section with a block still moving into place is redrawn when it got there. */
+	@Inject(method = "setSectionDirty(IIIZ)V", at = @At("HEAD"), cancellable = true)
+	private void nyx$settling(int x, int y, int z, boolean playerChanged, CallbackInfo ci) {
+		if (dev.nyxclient.ui.BlockFx.holds(x, y, z)) ci.cancel();
+	}
+
+	@Inject(method = "extractBlockDestroyAnimation", at = @At("RETURN"))
+	private void nyx$noCracks(Camera camera, LevelRenderState state, CallbackInfo ci) {
+		if (dev.nyxclient.ui.BlockFx.hidesCracks()) state.blockBreakingRenderStates.clear();
 	}
 
 	@Inject(method = "extractBlockOutline", at = @At("RETURN"))

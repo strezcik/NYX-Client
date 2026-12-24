@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.text.Face;
@@ -33,13 +34,13 @@ public final class HeldItem extends HudModule {
 	private static String detail(ItemStack s) {
 		if (s.isDamageableItem()) return s.getMaxDamage() - s.getDamageValue() + " / " + s.getMaxDamage();
 		Player p = Minecraft.getInstance().player;
-		if (p == null) return "1 carried";
+		if (p == null) return Lang.tr("1 carried");
 		Inventory inv = p.getInventory();
 		int n = 0;
 		for (int i = 0; i < inv.getContainerSize(); i++) {
 			if (ItemStack.isSameItemSameComponents(inv.getItem(i), s)) n += inv.getItem(i).getCount();
 		}
-		return n + " carried";
+		return Lang.tr(n + " carried");
 	}
 
 	@Override

@@ -853,12 +853,34 @@ public final class PlusScenes {
 		s.cmd("summon mannequin -1.5 -60 7", "summon zombie 1.5 -60 7 {NoAI:1b}", "summon item 3.5 -60 6 {Item:{id:\"diamond\",count:1}}");
 		s.cmd("setblock -3 -60 6 chest", "setblock 3 -60 7 ender_chest", "setblock 0 -60 6 diamond_ore", "setblock 0 -59 6 deepslate_diamond_ore");
 		for (String style : List.of("Glow", "Box", "Filled box")) with("esp", () -> shot("esp-" + style.charAt(0), 8), "style", style, "monsters", true, "items", true);
-		with("tracers", () -> shot("tracers", 8), "monsters", true);
+		for (String m : List.of("esp", "chams")) with(m, () -> shot("tracers-" + m, 8), "monsters", true, "tracers", true);
+		with("search", () -> shot("tracers-search", 40), "tracers", true, "tracers_width", 3);
 		with("chams", () -> shot("chams", 8), "monsters", true);
-		with("storage_esp", () -> shot("storage", 20));
+		with("storage_esp", () -> shot("storage", 20), "tracers", true);
 		with("search", () -> shot("search", 40));
 		s.cmd("fill -1 -64 2 1 -62 12 stone", "fill 0 -63 4 0 -62 10 air", "setblock 0 -63 7 torch");
+		// One lit block has six sides, two in a row still six, and none towards light in the next section.
+		byte[] lit = new byte[18 * 18 * 18];
+		lit[343] = 9;
+		s.check(dev.nyxclient.plus.See.shell(lit).length == 6 * 7, "one block");
+		lit[344] = 9;
+		s.check(dev.nyxclient.plus.See.shell(lit).length == 6 * 7, "two blocks");
+		lit[342] = 9;
+		s.check(dev.nyxclient.plus.See.shell(lit).length == 5 * 7, "next section");
 		with("light_esp", () -> shot("light", 45));
+		with("light_esp", () -> shot("light-walls", 45), "walls", false);
+		// A big room with two lamps, from outside and inside.
+		s.cmd("fill -9 -60 14 9 -51 32 stone hollow", "setblock -4 -58 20 torch", "setblock -4 -59 20 stone", "setblock 5 -56 27 glowstone", "tp @s 0.5 -60 0.5 0 -8");
+		s.world.getConnection().waitForChunksRender();
+		with("light_esp", () -> shot("light-room", 60));
+		s.cmd("tp @s 7.5 -59 16.5 45 5");
+		with("light_esp", () -> shot("light-inside", 60));
+		s.cmd("fill -9 -60 14 9 -51 32 air", "tp @s 0.5 -60 0.5 0 5");
+		java.util.Random dice = new java.util.Random(1);
+		for (int i = 0; i < lit.length; i++) lit[i] = (byte) (dice.nextBoolean() ? 8 + dice.nextInt(8) : 0);
+		long start = System.nanoTime();
+		for (int i = 0; i < 500; i++) dev.nyxclient.plus.See.shell(lit);
+		System.out.println("PLUS ok worst section " + (System.nanoTime() - start) / 500_000 + " us");
 		with("xray", () -> {
 			s.cmd("fill -1 -64 2 1 -62 12 stone", "setblock 0 -63 6 gold_ore", "setblock 4 -60 7 water", "tp @s 4.5 -61 2.5 45 0");
 			s.client(mc -> mc.player.snapTo(4.5, -61, 2.5, 45, 25));
@@ -910,6 +932,11 @@ public final class PlusScenes {
 			run(25);
 			s.cmd("tp @s 0.5 -56 -4.5 0 40");
 			shot("crumbs", 3);
+			s.cmd("fill -2 -60 1 2 -58 1 stone");
+			shot("crumbs-wall", 8);
+			s.client(mc -> dev.nyxclient.module.Modules.all().stream().filter(m -> m.id.equals("breadcrumbs")).flatMap(m -> m.settings.stream()).filter(x -> x.id.equals("walls")).forEach(x -> ((dev.nyxclient.module.Setting.Toggle) x).set(true)));
+			shot("crumbs-through", 3);
+			s.cmd("fill -2 -60 1 2 -58 1 air");
 		});
 
 		reset();
@@ -1073,23 +1100,6 @@ public final class PlusScenes {
 			s.c.waitTicks(25);
 			s.check(client(mc -> mc.player.isAlive() && mc.gui.screen() == null).equals(true), "still dead");
 		});
-
-		with("auto_reconnect", () -> {
-			s.client(mc -> {
-				var m = Modules.all().stream().filter(x -> x.id.equals("auto_reconnect")).findFirst().orElseThrow();
-				try {
-					var last = m.getClass().getDeclaredField("last");
-					last.setAccessible(true);
-					last.set(m, new net.minecraft.client.multiplayer.ServerData("test", "127.0.0.1:1", net.minecraft.client.multiplayer.ServerData.Type.OTHER));
-				} catch (ReflectiveOperationException e) {
-					throw new AssertionError(e);
-				}
-				mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), net.minecraft.network.chat.Component.literal("Disconnected"), net.minecraft.network.chat.Component.literal("You were kicked")));
-			});
-			shot("reconnect", 10);
-			s.check(client(mc -> net.fabricmc.fabric.api.client.screen.v1.Screens.getWidgets(mc.gui.screen()).stream().anyMatch(w -> w.getMessage().getString().startsWith("Reconnecting in"))).equals(true), "no countdown");
-		}, "delay", 60);
-		s.closeScreen();
 
 		s.client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui()));
 		shot("menu", 20);

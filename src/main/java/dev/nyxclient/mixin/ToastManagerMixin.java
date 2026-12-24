@@ -18,6 +18,7 @@ abstract class ToastManagerMixin {
 	/** Toasts (tutorials, advancements, system messages) get the Nyx look too. */
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
 	private void nyx$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
+		dev.nyxclient.ui.Notices.draw(g);
 		nyx$was = VanillaStyle.active;
 		VanillaStyle.active = VanillaStyle.menu(Modules.MENU_TOASTS);
 		float s = VanillaStyle.active ? Modules.INTERFACE.toasts.get() / 100f : 1f;

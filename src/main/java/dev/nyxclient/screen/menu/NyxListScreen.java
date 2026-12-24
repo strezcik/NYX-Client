@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.ui.Lang;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
@@ -130,7 +131,7 @@ public abstract class NyxListScreen<T> extends NyxMenu {
 			if (search.value().isBlank()) {
 				empty(g, w / 2f, (TOP + bottom) / 2f - 40, stagger(1));
 			} else {
-				emptyState(g, w / 2f, (TOP + bottom) / 2f - 40, ICON_SEARCH, "Nothing found", "No match for “" + search.value().trim() + "”", stagger(1));
+				emptyState(g, w / 2f, (TOP + bottom) / 2f - 40, ICON_SEARCH, "Nothing found", Lang.tr("No match for “%s”", search.value().trim()), stagger(1));
 			}
 		} else {
 			if (rows.size() > list.size()) rows.keySet().retainAll(list);

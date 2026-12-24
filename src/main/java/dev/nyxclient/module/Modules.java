@@ -121,6 +121,35 @@ public final class Modules {
 	public static final Setting.Slider OUTLINE_FILL = OUTLINE.slider("fill", "Fill", 8, 0, 60, 2, "%");
 	public static final Setting.Toggle OUTLINE_GLOW = OUTLINE.toggle("glow", "Soft glow", true);
 	public static final Setting.Toggle OUTLINE_GLIDE = OUTLINE.toggle("glide", "Glide between blocks", true);
+	public static final Flag BREAK_FX = new Flag("break_animation", Category.WORLD, "Block Break Animation", "Shows smoothly how far you have mined", false);
+	public static final Setting.Choice BREAK_STYLE = BREAK_FX.choice("style", "Style", "Fill up", "Grow", "Close in");
+	public static final Setting.Choice BREAK_COLOR = BREAK_FX.choice("color", "Color", Palette.NAMES);
+	public static final Setting.Slider BREAK_FILL = BREAK_FX.slider("fill", "Fill", 35, 5, 90, 5, "%");
+	public static final Setting.Toggle BREAK_LINE = BREAK_FX.toggle("line", "Lines at the edges", true);
+	public static final Setting.Toggle BREAK_HIDE = BREAK_FX.toggle("cracks", "Hide Minecraft's cracks", true);
+	public static final Setting.Toggle BREAK_OTHERS = BREAK_FX.toggle("others", "Blocks others mine too", true);
+	public static final Setting.Toggle BREAK_SHRINK = BREAK_FX.toggle("shrink", "Broken blocks shrink away", true);
+	public static final Setting.Slider BREAK_TIME = BREAK_FX.slider("time", "Shrinking takes", 0.2f, 0.05f, 0.6f, 0.05f, " s");
+	public static final Flag PLACE_FX = new Flag("place_animation", Category.WORLD, "Block Place Animation", "Blocks you place move into their spot", false);
+	public static final Setting.Choice PLACE_STYLE = PLACE_FX.choice("style", "Style", "Grow", "Pop", "Drop", "Rise");
+	public static final Setting.Slider PLACE_TIME = PLACE_FX.slider("time", "Duration", 0.18f, 0.06f, 0.5f, 0.02f, " s");
+	public static final Flag LIGHT_LEVELS = new Flag("light_levels", Category.WORLD, "Light Levels", "Marks the ground where monsters can appear", false);
+	public static final Setting.Choice LIGHT_STYLE = LIGHT_LEVELS.choice("style", "Style", "Numbers", "Crosses", "Squares");
+	public static final Setting.Choice LIGHT_COLOR = LIGHT_LEVELS.choice("color", "Color", Palette.NAMES);
+	public static final Setting.Toggle LIGHT_NIGHT = LIGHT_LEVELS.toggle("night", "Also where it is only dark at night", true);
+	public static final Setting.Toggle LIGHT_ALL = LIGHT_LEVELS.toggle("all", "Numbers on safe ground too", false);
+	public static final Setting.Slider LIGHT_RANGE = LIGHT_LEVELS.slider("range", "Range", 16, 6, 32, 1, " blocks");
+	public static final Setting.Slider LIGHT_ALPHA = LIGHT_LEVELS.slider("alpha", "Strength", 85, 20, 100, 5, "%");
+	public static final Flag FOG = new Flag("fog", Category.WORLD, "Fog", "How thick the fog is and how far away it starts", false);
+	public static final Setting.Slider FOG_AIR = FOG.slider("air", "Overworld and End: distance", 1, 0.1f, 5, 0.1f, "x");
+	public static final Setting.Slider FOG_AIR_ALPHA = FOG.slider("air_alpha", "Overworld and End: strength", 100, 0, 100, 5, "%");
+	public static final Setting.Slider FOG_NETHER = FOG.slider("nether", "Nether: distance", 2, 0.1f, 5, 0.1f, "x");
+	public static final Setting.Slider FOG_NETHER_ALPHA = FOG.slider("nether_alpha", "Nether: strength", 100, 0, 100, 5, "%");
+	public static final Setting.Slider FOG_WATER = FOG.slider("water", "Water: distance", 2, 0.1f, 5, 0.1f, "x");
+	public static final Setting.Slider FOG_WATER_ALPHA = FOG.slider("water_alpha", "Water: strength", 100, 0, 100, 5, "%");
+	public static final Setting.Slider FOG_LAVA = FOG.slider("lava", "Lava and powder snow: distance", 2, 1, 20, 0.5f, "x");
+	public static final Setting.Slider FOG_LAVA_ALPHA = FOG.slider("lava_alpha", "Lava and powder snow: strength", 100, 0, 100, 5, "%");
+	public static final Setting.Choice FOG_COLOR = FOG.choice("color", "Color", java.util.stream.Stream.concat(java.util.stream.Stream.of("Minecraft's"), java.util.Arrays.stream(Palette.NAMES)).toArray(String[]::new));
 	public static final Flag HITBOXES = new Flag("hitboxes", Category.WORLD, "Hitboxes", "Clean boxes around entities", false);
 	public static final Setting.Choice HITBOX_COLOR = HITBOXES.choice("color", "Color", Palette.NAMES);
 	public static final Setting.Slider HITBOX_WIDTH = HITBOXES.slider("width", "Thickness", 1.5f, 1, 6, 0.5f, "");
@@ -180,6 +209,28 @@ public final class Modules {
 	public static final Setting.Slider JUMP_TIME = JUMPS.slider("time", "Duration", 0.9f, 0.3f, 3, 0.1f, " s");
 	public static final Setting.Slider JUMP_ALPHA = JUMPS.slider("alpha", "Strength", 90, 10, 100, 5, "%");
 	public static final Setting.Toggle JUMP_OTHERS = JUMPS.toggle("others", "Other players too", true);
+	public static final Flag LOW_HEALTH = new Flag("low_health", Category.VISUALS, "Low Health Edge", "The edge of the screen closes in when you are about to die", false);
+	public static final Setting.Choice LOW_HEALTH_COLOR = LOW_HEALTH.choice("color", "Color", "Red", "Black", "White", "Orange", "Purple");
+	public static final Setting.Slider LOW_HEALTH_FROM = LOW_HEALTH.slider("from", "Starts at", 4, 1, 10, 0.5f, " hearts");
+	public static final Setting.Slider LOW_HEALTH_SIZE = LOW_HEALTH.slider("size", "Width", 30, 10, 80, 5, "%");
+	public static final Setting.Slider LOW_HEALTH_ALPHA = LOW_HEALTH.slider("alpha", "Strength", 80, 20, 100, 5, "%");
+	public static final Setting.Toggle LOW_HEALTH_PULSE = LOW_HEALTH.toggle("pulse", "Heartbeat", true);
+	public static final Flag KILL_FX = new Flag("kill_effect", Category.VISUALS, "Kill Effect", "Light where somebody died", false);
+	public static final Setting.Choice KILL_STYLE = KILL_FX.choice("style", "Style", "Burst", "Rise", "Rings", "Pillar");
+	public static final Setting.Choice KILL_COLOR = KILL_FX.choice("color", "Color", Palette.NAMES);
+	public static final Setting.Choice KILL_WHO = KILL_FX.choice("who", "For", "Players", "Everything");
+	public static final Setting.Toggle KILL_OWN = KILL_FX.toggle("own", "Only for those you hit yourself", false);
+	public static final Setting.Slider KILL_SIZE = KILL_FX.slider("size", "Size", 1, 0.4f, 3, 0.1f, "x");
+	public static final Setting.Slider KILL_TIME = KILL_FX.slider("time", "Duration", 1.2f, 0.4f, 4, 0.1f, " s");
+	public static final Flag TRAILS = new Flag("trails", Category.VISUALS, "Pearl Trails", "A soft line behind pearls and arrows in flight", false);
+	public static final Setting.Toggle TRAIL_PEARLS = TRAILS.toggle("pearls", "Ender pearls", true);
+	public static final Setting.Toggle TRAIL_ARROWS = TRAILS.toggle("arrows", "Arrows and tridents", true);
+	public static final Setting.Toggle TRAIL_OTHERS = TRAILS.toggle("others", "Everything else that is thrown", false);
+	public static final Setting.Toggle TRAIL_OWN = TRAILS.toggle("own", "Only yours", false);
+	public static final Setting.Choice TRAIL_COLOR = TRAILS.choice("color", "Color", Palette.NAMES);
+	public static final Setting.Slider TRAIL_WIDTH = TRAILS.slider("width", "Thickness", 0.16f, 0.04f, 0.6f, 0.02f, " blocks");
+	public static final Setting.Slider TRAIL_TIME = TRAILS.slider("time", "Stays for", 1.2f, 0.3f, 6, 0.1f, " s");
+	public static final Setting.Slider TRAIL_ALPHA = TRAILS.slider("alpha", "Strength", 85, 10, 100, 5, "%");
 	public static final HitColor HIT_COLOR = new HitColor();
 	public static final Flag DAMAGE = new Flag("damage_numbers", Category.VISUALS, "Damage Numbers", "Shows how much health something lost", false);
 	public static final Setting.Choice DAMAGE_COLOR = DAMAGE.choice("color", "Color", Palette.NAMES);
@@ -199,6 +250,7 @@ public final class Modules {
 	public static final Setting.Toggle PREVIEW_BOXES = PREVIEWS.toggle("boxes", "Shulker boxes", true);
 	public static final Setting.Toggle PREVIEW_MAPS = PREVIEWS.toggle("maps", "Maps", true);
 	public static final MotionBlur MOTION_BLUR = new MotionBlur();
+	public static final dev.nyxclient.module.impl.WorldHosting HOSTING = new dev.nyxclient.module.impl.WorldHosting();
 	public static final Flag COSMETICS = new Flag("cosmetics", Category.PLAYER, "Cosmetics", "Capes, horns, masks and wings that only you see", false) {
 		@Override
 		public float previewHeight() {
@@ -236,6 +288,12 @@ public final class Modules {
 	public static final Setting.Text GG_WORDS = AUTO_GG.text("words", "When chat says", "winner:, won the game, game over, victory", "Words, with commas", 400);
 	public static final QuickTexts QUICK_TEXTS = new QuickTexts();
 	public static final Friends FRIENDS = new Friends();
+	public static final Flag RECONNECT = new Flag("reconnect", Category.PLAYER, "Reconnect Buttons", "Join the last server again from the disconnect screen and the pause menu", true);
+	public static final dev.nyxclient.module.impl.AutoReconnect AUTO_RECONNECT = new dev.nyxclient.module.impl.AutoReconnect();
+	public static final Flag SHOTS = new Flag("screenshot_tools", Category.PLAYER, "Screenshot Tools", "Larger screenshots, without the HUD, straight to the clipboard", false);
+	public static final Setting.Choice SHOT_SIZE = SHOTS.choice("size", "Size", "As the window", "2x", "4x");
+	public static final Setting.Toggle SHOT_HIDE = SHOTS.toggle("hide", "Leave out HUD and hand", false);
+	public static final Setting.Toggle SHOT_COPY = SHOTS.toggle("copy", "Copy every screenshot", true);
 	public static final Totems TOTEMS = new Totems();
 	public static final Flag DEATH_SPOT = new Flag("death_spot", Category.PLAYER, "Death Coordinates", "Writes in chat where you died", true);
 	public static final Flag AFK = new Flag("afk", Category.INTERFACE, "AFK Screen", "A quiet clock when you are away", false);
@@ -292,9 +350,9 @@ public final class Modules {
 		new Keystrokes(), new Cps(), new Fps(), new Ping(), new Tps(), new Coordinates(), COMPASS, new Armor(), new HeldItem(),
 		EFFECTS, new Clock(), new Speed(), new Combat(), new Session(), new Server(), new Address(), new Target(), new Bag(), new Watermark(), SPOTIFY, SCOREBOARD, BOSS_BAR, TAB_LIST,
 		ZOOM, FREELOOK, new Snaplook(), CROSSHAIR, OVERLAYS, LOW_FIRE, HAND, LOW_TOTEM, LOW_SHIELD, LOW_POP, SWING, AURA, GLINT, CLEAR_ARMOR, TOTEM_POP, FULLBRIGHT, TIME,
-		TAGS, DAMAGE, HIT_COLOR, OUTLINE, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, HIDE_PLAYERS,
+		TAGS, DAMAGE, HIT_COLOR, LOW_HEALTH, KILL_FX, TRAILS, OUTLINE, BREAK_FX, PLACE_FX, LIGHT_LEVELS, FOG, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, HIDE_PLAYERS,
 		new Minimap(), TRAJECTORY, PREVIEWS, MOTION_BLUR, COSMETICS, STREAM_GUARD, NAME_HIDE, SPOOF, ANTI_LEAK, DEBRIS, SATURATION, BLOOM, PUDDLES, MOTES, JUMPS,
-		CHAT, AUTO_GG, QUICK_TEXTS, FRIENDS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, QUICK, POTATO, FAST_CRYSTALS, FAST_ANCHORS, PIE_FINDER, SMOOTH_F5, new ToggleSneak(),
+		CHAT, AUTO_GG, QUICK_TEXTS, FRIENDS, HOSTING, RECONNECT, AUTO_RECONNECT, SHOTS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, QUICK, POTATO, FAST_CRYSTALS, FAST_ANCHORS, PIE_FINDER, SMOOTH_F5, new ToggleSneak(),
 		ITEM_LOCK, SORT, BARS, HOTBAR_SCROLL, PROFILES, PANIC, new ModuleList());
 
 	static {

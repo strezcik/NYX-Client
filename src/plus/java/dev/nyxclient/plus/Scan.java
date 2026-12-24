@@ -1,5 +1,6 @@
 package dev.nyxclient.plus;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.Setting;
 import dev.nyxclient.module.hud.TextHud;
 import java.util.ArrayList;
@@ -79,7 +80,7 @@ public final class Scan extends TextHud {
 	private void report() {
 		var chat = Minecraft.getInstance().gui.hud.getChat();
 		chat.addClientSystemMessage(Component.literal("Anticheat: ").withStyle(ChatFormatting.GRAY)
-			.append(Component.literal(anticheats.isEmpty() ? "none seen, it may be hidden" : String.join(", ", anticheats)).withStyle(ChatFormatting.WHITE)));
+			.append(Component.literal(anticheats.isEmpty() ? Lang.tr("none seen, it may be hidden") : String.join(", ", anticheats)).withStyle(ChatFormatting.WHITE)));
 		if (!plugins.isEmpty()) chat.addClientSystemMessage(Component.literal("Plugins (" + plugins.size() + "): ").withStyle(ChatFormatting.GRAY)
 			.append(Component.literal(String.join(", ", plugins)).withStyle(ChatFormatting.WHITE)));
 	}

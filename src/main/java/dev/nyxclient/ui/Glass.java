@@ -35,6 +35,7 @@ public final class Glass {
 	private static final RenderPipeline RING = pipeline("ring", "RING", false);
 	private static final RenderPipeline BACKDROP = pipeline("backdrop", "BACKDROP", true);
 	private static final RenderPipeline GLOW = pipeline("glow", "GLOW", false);
+	private static final RenderPipeline EDGE = pipeline("edge", "EDGE", false);
 	private static final RenderPipeline IMAGE = pipeline("image", "IMAGE", true);
 	private static final RenderPipeline MAP = pipeline("map", "MAP", true);
 
@@ -98,6 +99,11 @@ public final class Glass {
 		float r = Math.min(radius, Math.min(w, h) / 2f);
 		// Bypasses shape(): its radius clamp would wreck the packed softness.
 		add(g, GLOW, TextureSetup.noTexture(), x, y, w, h, r + s * 1024f, argb, x - s, y - s, x + w + s, y + h + s);
+	}
+
+	/** Color along the edge of the whole screen, fading out over {@code soft} units towards the middle. */
+	public static void edge(GuiGraphicsExtractor g, float w, float h, float soft, int argb) {
+		add(g, EDGE, TextureSetup.noTexture(), 0, 0, w, h, Math.min(soft, Math.min(w, h) / 2), argb, 0, 0, w, h);
 	}
 
 	/**

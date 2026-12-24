@@ -16,6 +16,7 @@ public final class HudLayer {
 		if (net.minecraft.client.Minecraft.getInstance().gui.screen() instanceof dev.nyxclient.screen.HudEditor) return;
 		Ui.push(g);
 		float sw = Ui.width(), sh = Ui.height();
+		LowHealth.draw(g, sw, sh);
 		for (Module m : Modules.all()) {
 			if (!(m instanceof HudModule h) || !h.enabled() || !h.visible()) continue;
 			place(g, h, sw, sh);

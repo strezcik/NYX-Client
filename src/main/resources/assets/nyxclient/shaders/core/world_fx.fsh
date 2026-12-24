@@ -80,6 +80,17 @@ void main() {
     if (a < 0.01) discard;
     color.a *= min(1.0, a);
 #endif
+#ifdef TRAIL
+    // uv.y: -1 to 1 across the line.
+    float y = abs(uv.y);
+    color.a *= exp(-y * y * 14.0) * 0.8 + 0.32 * (1.0 - y) * (1.0 - y);
+    if (color.a < 0.004) discard;
+#endif
+#ifdef BLOCKS
+    // uv: blocks from a corner, data: size of the side.
+    vec2 pixel = max(fwidth(uv), vec2(0.0001)), edge = min(uv, data - uv) / pixel;
+    color.a *= mix(0.4, 1.6, 1.0 - smoothstep(0.7, 1.7, min(edge.x, edge.y)));
+#endif
     color.a *= 1.0 - total_fog_value(fog_spherical_distance(view), fog_cylindrical_distance(view), FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd);
     fragColor = color * ColorModulator;
 }

@@ -1,5 +1,6 @@
 package dev.nyxclient.screen;
 
+import dev.nyxclient.ui.Lang;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.nyxclient.module.Config;
 import dev.nyxclient.module.HudModule;
@@ -94,7 +95,7 @@ public final class HudEditor extends Screen {
 			h.draw(g, true);
 			g.pose().popMatrix();
 			if (hv > 0.01f) {
-				Component name = Type.small(h.name.getString() + "  " + Math.round(h.scale.get() * 100) + "%");
+				Component name = Type.small(Lang.tr(h.name.getString()) + "  " + Math.round(h.scale.get() * 100) + "%");
 				float ty = r[1] > 14 ? r[1] - 13 : r[1] + r[3] + 5;
 				Ui.text(g, name, r[0], ty, Anim.white(t * 0.85f * hv));
 			}

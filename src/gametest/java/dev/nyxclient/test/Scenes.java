@@ -58,6 +58,18 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("tweaks", this::tweaks);
 		scenes.put("speed", this::speed);
 		scenes.put("fire", this::fire);
+		scenes.put("lang", this::lang);
+		scenes.put("guide", this::guide);
+		scenes.put("codes", this::codes);
+		scenes.put("tool", this::tool);
+		scenes.put("light", this::light);
+		scenes.put("edge", this::edge);
+		scenes.put("fog", this::fog);
+		scenes.put("trail", this::trail);
+		scenes.put("kill", this::kill);
+		scenes.put("mine", this::mine);
+		scenes.put("place", this::place);
+		scenes.put("host", this::host);
 		try {
 			Class.forName("dev.nyxclient.test.PlusScenes").getDeclaredConstructor(Scenes.class, Map.class).newInstance(this, scenes);
 		} catch (ClassNotFoundException e) {
@@ -101,6 +113,7 @@ public final class Scenes implements FabricClientGameTest {
 		}
 		if (List.of(only.split(",")).contains("leave")) {
 			// The same kind of world twice: how long leaving takes with and without the lighter packing.
+			int distance = c.computeOnClient(mc -> mc.options.renderDistance().get());
 			for (boolean on : new boolean[] {false, true}) {
 				client(mc -> Modules.QUICK_SAVE.set(on));
 				net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave save;
@@ -118,6 +131,7 @@ public final class Scenes implements FabricClientGameTest {
 					check(again.getServer().computeOnServer(s -> s.overworld().getBlockState(new net.minecraft.core.BlockPos(0, 200, 0)).is(net.minecraft.world.level.block.Blocks.GOLD_BLOCK)), "saved world lost a block");
 				}
 			}
+			client(mc -> mc.options.renderDistance().set(distance));
 			System.out.println("SCENE ok leave");
 		}
 		vanillaTitle();
@@ -243,6 +257,454 @@ public final class Scenes implements FabricClientGameTest {
 		});
 		c.waitTicks(2);
 		c.takeScreenshot(name);
+	}
+
+	/** Everything modules show, for finding what has no translation yet. */
+	private static java.util.SequencedSet<String> allWords() {
+		var out = new java.util.LinkedHashSet<String>();
+		for (Module m : Modules.all()) {
+			out.add(m.name.getString());
+			out.add(m.description.getString());
+			for (var s : m.settings) {
+				if (s.hidden && !(s instanceof dev.nyxclient.module.Setting.Action)) continue;
+				out.add(s.name.getString());
+				if (s instanceof dev.nyxclient.module.Setting.Choice ch) out.addAll(ch.options);
+				if (s instanceof dev.nyxclient.module.Setting.Slider sl) out.add(sl.suffix);
+			}
+		}
+		for (Module m : Modules.all()) out.addAll(List.of(m.category.label, m.category.section.label));
+		out.remove("");
+		return out;
+	}
+
+	/** Every module text has a translation in every language, and the menus are looked through for texts without one. */
+	private void lang() {
+		var L = Modules.INTERFACE.language;
+		var I = Modules.INTERFACE;
+		String only = System.getenv().getOrDefault("NYX_LANG", "");
+		cmd("give @s diamond_sword[enchantments={sharpness:5}]", "effect give @s strength 90 1", "give @s totem_of_undying 2");
+		for (String language : L.options.subList(2, L.options.size())) {
+			if (!only.isEmpty() && !List.of(only.split(",")).contains(language)) continue;
+			String code = language.substring(0, 2).toLowerCase(java.util.Locale.ROOT).replace("tü", "tr");
+			client(mc -> L.set(language));
+			c.waitTicks(3);
+			client(mc -> {
+				check(dev.nyxclient.ui.Lang.current().equals(language), "not speaking " + language);
+				check(!net.minecraft.client.resources.language.I18n.get("menu.returnToGame").equals("Back to Game"), "Minecraft still speaks English");
+				var missing = new java.util.ArrayList<String>();
+				for (String s : allWords()) {
+					// Suffixes are only ever seen behind a number.
+					String t = s.startsWith(" ") ? "5" + s : s;
+					if (!dev.nyxclient.ui.Lang.has(t) && t.chars().anyMatch(Character::isLetter)) missing.add(t);
+				}
+				check(missing.isEmpty(), language + " lacks " + missing);
+				check(dev.nyxclient.ui.Lang.tr("12 modules · 3 on").matches("12 \\S+ · 3 \\S+") && !dev.nyxclient.ui.Lang.tr("12 modules · 3 on").contains(" on"), "numbers");
+				check(dev.nyxclient.ui.Lang.tr("some server name 5").equals("some server name 5"), "unknown texts stay");
+			});
+			for (Module m : c.computeOnClient(mc -> List.copyOf(Modules.all()))) {
+				client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(m)));
+				c.waitTicks(1);
+			}
+			shotOf(new String[] {"interface", "stream_guard", "fog", "break_animation", "profiles"}, code);
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui()));
+			shot("lang-" + code + "-gui", 15);
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.NyxPauseScreen()));
+			shot("lang-" + code + "-pause", 15);
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null)));
+			shot("lang-" + code + "-servers", 20);
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxShotScreen(null)));
+			c.waitTicks(10);
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxLockScreen()));
+			shot("lang-" + code + "-lock", 25);
+			for (int tab = 0; tab < 5; tab++) {
+				int n = tab;
+				client(mc -> {
+					try {
+						var title = new dev.nyxclient.screen.menu.NyxTitleScreen();
+						mc.gui.setScreen(title);
+						var card = title.getClass().getDeclaredField("card");
+						card.setAccessible(true);
+						var at = dev.nyxclient.ui.ProfileCard.class.getDeclaredField("tab");
+						at.setAccessible(true);
+						at.setInt(card.get(title), n);
+						((dev.nyxclient.ui.ProfileCard) card.get(title)).open = true;
+					} catch (ReflectiveOperationException e) {
+						throw new IllegalStateException(e);
+					}
+				});
+				shot("lang-" + code + "-title" + tab, 25);
+			}
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxGuideScreen()));
+			for (int step = 1; step < 5; step++) {
+				key(InputConstants.KEY_RETURN);
+				shot("lang-" + code + "-guide" + step, 30);
+			}
+			closeScreen();
+			client(mc -> {
+				for (Module m : Modules.all()) if (m instanceof dev.nyxclient.module.HudModule) m.setEnabled(true);
+			});
+			shot("lang-" + code + "-hud", 20);
+			client(mc -> {
+				for (Module m : Modules.all()) if (m instanceof dev.nyxclient.module.HudModule) m.setEnabled(false);
+				try {
+					var known = dev.nyxclient.ui.Lang.class.getDeclaredField("KNOWN");
+					known.setAccessible(true);
+					var out = new java.util.TreeSet<String>();
+					for (Object s : ((Map<?, ?>) known.get(null)).keySet()) if (!dev.nyxclient.ui.Lang.has((String) s) && ((String) s).matches(".*[A-Za-z]{2}.*")) out.add((String) s);
+					System.out.println("UNTRANSLATED " + language + " " + out);
+				} catch (ReflectiveOperationException e) {
+					throw new IllegalStateException(e);
+				}
+			});
+		}
+		client(mc -> {
+			L.set("English");
+			I.guided.set(true);
+			for (Module m : Modules.all()) if (m instanceof dev.nyxclient.module.HudModule) m.setEnabled(List.of("coordinates", "effects").contains(m.id));
+		});
+	}
+
+	private void shotOf(String[] ids, String code) {
+		for (String id : ids) {
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.all().stream().filter(m -> m.id.equals(id)).findFirst().orElseThrow())));
+			shot("lang-" + code + "-" + id, 12);
+		}
+	}
+
+	private void guide() {
+		String before = c.computeOnClient(mc -> dev.nyxclient.module.Codes.make(null));
+		var I = Modules.INTERFACE;
+		client(mc -> {
+			I.guided.set(false);
+			mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxGuideScreen());
+		});
+		shot("guide-1", 40);
+		// Card positions follow from the 640 x 360 window: columns 80 to 560.
+		client(mc -> {
+			for (Module m : Modules.all()) if (List.of("keystrokes", "minimap").contains(m.id)) m.setEnabled(false);
+		});
+		client(mc -> I.language.set("Deutsch"));
+		c.waitTicks(3);
+		check(c.computeOnClient(mc -> dev.nyxclient.ui.Lang.current()).equals("Deutsch"), "language");
+		client(mc -> I.language.set("English"));
+		key(InputConstants.KEY_RETURN);
+		c.waitTicks(4);
+		c.takeScreenshot("guide-slide");
+		c.waitTicks(30);
+		check(!on("keystrokes") && !on("minimap"), "test needs these off");
+		click(400, 330);
+		check(on("keystrokes") && on("low_totem"), "pvp card");
+		click(900, 330);
+		check(on("minimap") && on("keystrokes"), "both cards");
+		shot("guide-2", 20);
+		click(400, 330);
+		check(!on("keystrokes") && on("minimap"), "taking a card back");
+		key(InputConstants.KEY_RETURN);
+		shot("guide-3", 40);
+		key(InputConstants.KEY_RETURN);
+		c.waitTicks(40);
+		click(640, 440);
+		shot("guide-4", 6);
+		key(InputConstants.KEY_H);
+		check(c.computeOnClient(mc -> Modules.FREELOOK.key() == InputConstants.KEY_H && Modules.FREELOOK.enabled()), "a new key");
+		shot("guide-4b", 6);
+		key(InputConstants.KEY_RETURN);
+		shot("guide-5", 50);
+		check(c.computeOnClient(mc -> dev.nyxclient.screen.menu.NyxGuideScreen.due()), "done too early");
+		key(InputConstants.KEY_RETURN);
+		c.waitTicks(20);
+		check(c.computeOnClient(mc -> mc.gui.screen() == null && !dev.nyxclient.screen.menu.NyxGuideScreen.due()), "the guide should close");
+		client(mc -> {
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
+		});
+	}
+
+	private boolean on(String id) {
+		return c.computeOnClient(mc -> Modules.all().stream().anyMatch(m -> m.id.equals(id) && m.enabled()));
+	}
+
+	private void key(int key) {
+		c.getInput().pressKey(key);
+		c.waitTicks(2);
+	}
+
+	private void click(int x, int y) {
+		c.getInput().setCursorPos(x, y);
+		c.waitTicks(2);
+		c.getInput().pressMouse(1);
+		c.waitTicks(3);
+	}
+
+	private void codes() {
+		var P = Modules.PROFILES;
+		String before = c.computeOnClient(mc -> dev.nyxclient.module.Codes.make(null));
+		String[] code = new String[2];
+		client(mc -> {
+			Modules.FOG.setEnabled(true);
+			Modules.FOG.setKey(74);
+			Modules.FOG_AIR.set(0.7f);
+			Modules.TRAIL_COLOR.set("Purple");
+			((dev.nyxclient.module.Setting.Text) Modules.QUICK_TEXTS.settings.getFirst()).set("/home secret");
+			Modules.GG_TEXT.set("secret");
+			code[0] = dev.nyxclient.module.Codes.make(null);
+			code[1] = dev.nyxclient.module.Codes.make(Modules.TRAILS);
+			System.out.println("CODE " + code[0].length() + " " + code[0] + " " + code[1]);
+			check(!dev.nyxclient.module.Codes.read(code[0]).toString().contains("secret"), "a code gives away private texts");
+			Modules.FOG.setEnabled(false);
+			Modules.FOG.setKey(0);
+			Modules.FOG_AIR.set(3f);
+			Modules.TRAIL_COLOR.set("Red");
+			Modules.LIGHT_RANGE.set(30f);
+			// One module's code leaves everything else alone.
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read("look: ```" + code[1] + "``` nice"));
+			check(Modules.TRAIL_COLOR.get().equals("Purple") && Modules.FOG_AIR.get() == 3f && Modules.LIGHT_RANGE.get() == 30f, "module code");
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(code[0]));
+			check(Modules.FOG.enabled() && Modules.FOG.key() == 74 && Math.abs(Modules.FOG_AIR.get() - 0.7f) < 0.001 && Modules.LIGHT_RANGE.get() == 16f, "setup code");
+			check(Modules.GG_TEXT.get().equals("secret"), "a code changed a private text");
+			dev.nyxclient.module.Codes.undo();
+			check(!Modules.FOG.enabled() && Modules.LIGHT_RANGE.get() == 30f, "undo");
+			for (String bad : new String[] {null, "", "NYX1-", "NYX1-abc", "NYX1-AAAAAAAAAAAA", code[0].substring(0, code[0].length() - 3), code[0].replace(code[0].charAt(40), 'x'), "hello"}) check(dev.nyxclient.module.Codes.read(bad) == null, "accepted " + bad);
+			Modules.GG_TEXT.set("gg");
+			((dev.nyxclient.module.Setting.Text) Modules.QUICK_TEXTS.settings.getFirst()).set("");
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
+			check(dev.nyxclient.module.Codes.make(null).equals(before), "not the same after going round");
+			mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(P));
+		});
+		shot("codes-menu", 20);
+		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.TRAILS)));
+		shot("codes-module", 20);
+		closeScreen();
+	}
+
+	private void tool() {
+		check(dev.nyxclient.ui.Shots.times(4, 1920, 1080) == 4 && dev.nyxclient.ui.Shots.times(4, 3840, 2160) == 2 && dev.nyxclient.ui.Shots.times(2, 1280, 720) == 2, "how much larger");
+		cmd("setblock 0 -60 5 oak_log", "item replace entity @s weapon.mainhand with diamond_sword");
+		client(mc -> {
+			Modules.SHOTS.setEnabled(true);
+			// Not onto the clipboard of whoever runs the tests.
+			Modules.SHOT_COPY.set(false);
+		});
+		var folder = net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("screenshots");
+		var seen = new java.util.HashSet<>(files(folder));
+		for (String size : Modules.SHOT_SIZE.options) {
+			for (boolean hide : new boolean[] {false, true}) {
+				client(mc -> {
+					Modules.SHOT_SIZE.set(size);
+					Modules.SHOT_HIDE.set(hide);
+					net.minecraft.client.Screenshot.grab(mc, false);
+				});
+				java.nio.file.Path made = null;
+				for (int i = 0; i < 200 && made == null; i++) {
+					c.waitTicks(2);
+					for (var f : files(folder)) if (!seen.contains(f) && f.toFile().length() > 1000) made = f;
+				}
+				check(made != null, "no picture for " + size);
+				c.waitTicks(10);
+				seen.add(made);
+				int n = size.equals("4x") ? 4 : size.equals("2x") ? 2 : 1;
+				try {
+					var to = folder.resolve("tool-" + n + (hide ? "-clean" : "") + ".png");
+					java.nio.file.Files.move(made, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+					// Two pictures within a second get the same name once the first is moved.
+					seen.remove(made);
+					seen.add(to);
+					var picture = javax.imageio.ImageIO.read(to.toFile());
+					check(picture.getWidth() == 1280 * n && picture.getHeight() == 720 * n, size + " is " + picture.getWidth() + " x " + picture.getHeight());
+				} catch (java.io.IOException e) {
+					throw new AssertionError(e);
+				}
+				check(c.computeOnClient(mc -> mc.getWindow().getWidth() == 1280 && mc.gameRenderer.mainRenderTarget().width == 1280 && !mc.gui.hud.isHidden() && mc.getWindow().getGuiScaledWidth() == 640), "not back to normal after " + size);
+			}
+		}
+		shot("tool-after", 5);
+		client(mc -> {
+			Modules.SHOTS.setEnabled(false);
+			Modules.SHOT_SIZE.set("As the window");
+			Modules.SHOT_HIDE.set(false);
+			Modules.SHOT_COPY.set(true);
+		});
+	}
+
+	private static List<java.nio.file.Path> files(java.nio.file.Path folder) {
+		if (!java.nio.file.Files.isDirectory(folder)) return List.of();
+		try (var all = java.nio.file.Files.list(folder)) {
+			return all.toList();
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
+	private void edge() {
+		cmd("gamemode survival @s", "time set noon", "tp @s 0.5 -60 0.5 0 0", "effect clear @s", "gamerule natural_health_regeneration false");
+		with(Modules.LOW_HEALTH, () -> {
+			for (float hp : new float[] {20, 7, 2}) {
+				client(mc -> Modules.LOW_HEALTH_PULSE.set(false));
+				world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setHealth(hp));
+				c.waitTicks(45);
+				c.takeScreenshot("edge-" + (int) hp);
+			}
+			client(mc -> Modules.LOW_HEALTH_COLOR.set("Black"));
+			c.waitTicks(5);
+			c.takeScreenshot("edge-black");
+			client(mc -> {
+				Modules.LOW_HEALTH_COLOR.set("Red");
+				Modules.LOW_HEALTH_PULSE.set(true);
+			});
+		});
+		world.getServer().runOnServer(s -> s.getPlayerList().getPlayers().getFirst().setHealth(20));
+		cmd("gamerule natural_health_regeneration true");
+	}
+
+	private void light() {
+		cmd("gamemode creative @s", "time set midnight", "fill -8 -61 -8 8 -61 20 stone", "setblock 0 -60 16 torch", "fill 4 -60 9 7 -57 13 stone hollow", "fill 4 -60 9 6 -58 9 air", "fill -7 -61 9 -3 -61 12 glass", "tp @s 0.5 -58 -3.5 0 25");
+		with(Modules.LIGHT_LEVELS, () -> {
+			for (String style : Modules.LIGHT_STYLE.options) {
+				client(mc -> Modules.LIGHT_STYLE.set(style));
+				c.waitTicks(20);
+				shot("light-" + style.toLowerCase());
+			}
+			client(mc -> {
+				Modules.LIGHT_STYLE.set("Numbers");
+				Modules.LIGHT_ALL.set(true);
+			});
+			c.waitTicks(20);
+			shot("light-all");
+			cmd("tp @s 0.5 -56 7.5 90 60");
+			c.waitTicks(20);
+			shot("light-turned");
+			client(mc -> Modules.LIGHT_ALL.set(false));
+		});
+		cmd("fill -8 -60 -8 8 -50 20 air", "fill -8 -61 -8 8 -61 20 grass_block", "time set noon");
+	}
+
+	private void fog() {
+		cmd("gamemode spectator @s", "time set noon", "tp @s 0.5 -50 0.5 0 8");
+		c.waitTicks(10);
+		shot("fog-off");
+		with(Modules.FOG, () -> {
+			client(mc -> Modules.FOG_AIR.set(0.2f));
+			shot("fog-close");
+			client(mc -> {
+				Modules.FOG_AIR_ALPHA.set(50f);
+				Modules.FOG_COLOR.set("White");
+			});
+			shot("fog-white-half");
+			client(mc -> {
+				Modules.FOG_COLOR.set("Minecraft's");
+				Modules.FOG_AIR.set(1f);
+				Modules.FOG_AIR_ALPHA.set(0f);
+			});
+			shot("fog-none");
+			client(mc -> Modules.FOG_AIR_ALPHA.set(100f));
+		});
+		cmd("fill -6 -60 -2 6 -54 14 lava", "setblock 0 -58 8 stone", "tp @s 0.5 -58 2.5 0 5");
+		c.waitTicks(10);
+		shot("fog-lava-off");
+		with(Modules.FOG, () -> {
+			client(mc -> Modules.FOG_LAVA.set(20f));
+			shot("fog-lava");
+			client(mc -> Modules.FOG_LAVA_ALPHA.set(0f));
+			shot("fog-lava-none");
+			client(mc -> {
+				Modules.FOG_LAVA.set(2f);
+				Modules.FOG_LAVA_ALPHA.set(100f);
+			});
+		});
+		cmd("fill -6 -60 -2 6 -54 14 air", "gamemode survival @s");
+	}
+
+	private void trail() {
+		cmd("gamemode creative @s", "time set midnight", "tp @s 0.5 -60 0.5 0 -12");
+		with(Modules.TRAILS, () -> {
+			cmd("summon ender_pearl -6 -57 9 {Motion:[1.1d,0.35d,0.0d]}", "summon arrow 6 -57 12 {Motion:[-1.4d,0.45d,0.1d]}");
+			c.waitTicks(4);
+			c.takeScreenshot("trail-both");
+			client(mc -> Modules.TRAIL_ARROWS.set(false));
+			c.waitTicks(40);
+			cmd("item replace entity @s weapon.mainhand with ender_pearl 16");
+			c.getInput().holdKeyFor(o -> o.keyUse, 1);
+			c.waitTicks(6);
+			c.takeScreenshot("trail-own");
+			client(mc -> Modules.TRAIL_ARROWS.set(true));
+		});
+		c.waitTicks(40);
+		cmd("time set noon");
+	}
+
+	private void kill() {
+		cmd("gamemode creative @s", "time set midnight", "tp @s 0.5 -60 0.5 0 5");
+		with(Modules.KILL_FX, () -> {
+			client(mc -> Modules.KILL_WHO.set("Everything"));
+			for (String style : Modules.KILL_STYLE.options) {
+				client(mc -> Modules.KILL_STYLE.set(style));
+				cmd("summon zombie 0.5 -60 6.5 {NoAI:1b,Tags:[k]}");
+				c.waitTicks(5);
+				world.getServer().runCommand("kill @e[tag=k]");
+				c.waitTicks(4);
+				c.takeScreenshot("kill-" + style.toLowerCase() + "-1");
+				c.waitTicks(6);
+				c.takeScreenshot("kill-" + style.toLowerCase() + "-2");
+				c.waitTicks(30);
+			}
+			client(mc -> {
+				Modules.KILL_STYLE.set("Burst");
+				Modules.KILL_WHO.set("Players");
+			});
+		});
+		cmd("time set noon");
+	}
+
+	private void mine() {
+		cmd("gamemode survival @s", "setblock 0 -59 3 stone", "setblock 1 -60 3 oak_slab", "item replace entity @s weapon.mainhand with wooden_pickaxe", "tp @s 0.5 -60 0.5 0 0");
+		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		var pos = new net.minecraft.core.BlockPos(0, -59, 3);
+		with(Modules.BREAK_FX, () -> {
+			for (String style : Modules.BREAK_STYLE.options) {
+				client(mc -> Modules.BREAK_STYLE.set(style));
+				cmd("setblock 0 -59 3 stone");
+				c.waitTicks(8);
+				c.getInput().holdKey(o -> o.keyAttack);
+				c.waitTicks(14);
+				c.takeScreenshot("mine-" + style.toLowerCase().replace(' ', '-'));
+				c.waitTicks(20);
+				c.getInput().releaseKey(o -> o.keyAttack);
+				check(c.computeOnClient(mc -> mc.level.getBlockState(pos).isAir()), "block not mined");
+			}
+			client(mc -> Modules.BREAK_STYLE.set("Fill up"));
+			// Creative breaks at once: the shrinking alone.
+			client(mc -> Modules.BREAK_TIME.set(0.6f));
+			cmd("gamemode creative @s", "clear @s", "setblock 0 -59 3 stone");
+			c.waitTicks(5);
+			c.getInput().holdKeyFor(o -> o.keyAttack, 1);
+			c.waitTicks(4);
+			c.takeScreenshot("mine-shrink");
+			client(mc -> Modules.BREAK_TIME.set(0.2f));
+		});
+	}
+
+	private void place() {
+		cmd("gamemode creative @s", "tp @s 0.5 -60 0.5 0 45", "item replace entity @s weapon.mainhand with diamond_block 64");
+		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		c.waitTicks(5);
+		with(Modules.PLACE_FX, () -> {
+			client(mc -> Modules.PLACE_TIME.set(0.5f));
+			for (String style : Modules.PLACE_STYLE.options) {
+				client(mc -> Modules.PLACE_STYLE.set(style));
+				cmd("fill -3 -60 1 3 -58 4 air");
+				c.waitTicks(10);
+				c.getInput().holdKeyFor(o -> o.keyUse, 1);
+				c.waitTicks(2);
+				c.takeScreenshot("place-" + style.toLowerCase() + "-1");
+				c.waitTicks(30);
+				c.takeScreenshot("place-" + style.toLowerCase() + "-2");
+				check(c.computeOnClient(mc -> java.util.stream.IntStream.range(0, 4).anyMatch(z -> mc.level.getBlockState(new net.minecraft.core.BlockPos(0, -60, z)).is(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK))), "nothing placed");
+			}
+			client(mc -> {
+				Modules.PLACE_STYLE.set("Grow");
+				Modules.PLACE_TIME.set(0.18f);
+			});
+		});
+		cmd("fill -3 -60 1 3 -58 4 air");
 	}
 
 	private void fx() {
@@ -1388,6 +1850,67 @@ public final class Scenes implements FabricClientGameTest {
 		});
 	}
 
+	/** In fullscreen too, the private window lies exactly above the game, whichever was first. */
+	private void guardFullscreen() {
+		for (boolean exclusive : new boolean[] {false, true}) for (boolean first : new boolean[] {true, false}) {
+			client(mc -> {
+				Modules.STREAM_GUARD.setEnabled(!first);
+				mc.options.exclusiveFullscreen().set(exclusive);
+			});
+			c.waitTicks(5);
+			client(mc -> mc.getWindow().setFullscreen(true));
+			c.waitTicks(10);
+			client(mc -> Modules.STREAM_GUARD.setEnabled(true));
+			c.waitTicks(20);
+			String name = (exclusive ? "exclusive" : "borderless") + (first ? "-on-inside" : "-on-before");
+			uncover(true);
+			c.waitTicks(3);
+			String got = c.computeOnClient(mc -> windows(mc));
+			System.out.println("SCENE guard " + name + " " + got);
+			String cap = System.getenv("NYX_FULLCAP");
+			if (cap != null) try {
+				new ProcessBuilder("python", "-I", cap, name, "" + ProcessHandle.current().pid()).inheritIO().start().waitFor();
+			} catch (java.io.IOException | InterruptedException e) {
+				throw new AssertionError(e);
+			}
+			uncover(false);
+			check(got.contains("above=1 ") && got.contains("real=false"), "you can't see your own picture in " + name + ": " + got);
+			client(mc -> Modules.STREAM_GUARD.setEnabled(false));
+			c.waitTicks(10);
+			check(c.computeOnClient(mc -> mc.getWindow().isExclusiveFullscreen()) == exclusive, "the fullscreen setting is not back after " + name);
+			client(mc -> {
+				mc.getWindow().setFullscreen(false);
+				Modules.STREAM_GUARD.setEnabled(true);
+			});
+			c.waitTicks(10);
+		}
+		client(mc -> mc.options.exclusiveFullscreen().set(false));
+	}
+
+	private static String windows(Minecraft mc) {
+		try (var stack = org.lwjgl.system.MemoryStack.stackPush()) {
+			var f = dev.nyxclient.ui.StreamGuard.class.getDeclaredField("window");
+			f.setAccessible(true);
+			long mine = f.getLong(null), game = org.lwjgl.sdl.SDLProperties.SDL_GetPointerProperty(org.lwjgl.sdl.SDLVideo.SDL_GetWindowProperties(mc.getWindow().handle()), org.lwjgl.sdl.SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0L);
+			var a = org.lwjgl.system.windows.RECT.calloc(stack);
+			var b = org.lwjgl.system.windows.RECT.calloc(stack);
+			org.lwjgl.system.windows.User32.GetWindowRect(null, mine, a);
+			org.lwjgl.system.windows.User32.GetWindowRect(null, game, b);
+			long next = org.lwjgl.system.windows.User32.getLibrary().getFunctionAddress("GetWindow");
+			int above = 0;
+			long at = game;
+			while (at != 0 && at != mine) {
+				at = org.lwjgl.system.JNI.callPP(at, 3, next);
+				above++;
+			}
+			return "above=" + (at == mine ? above : "NO") + " mine=" + a.left() + "," + a.top() + "," + a.right() + "," + a.bottom() + " game=" + b.left() + "," + b.top() + "," + b.right() + "," + b.bottom()
+				+ " size=" + mc.getWindow().getWidth() + "x" + mc.getWindow().getHeight() + " real=" + mc.getWindow().isExclusiveFullscreen()
+				+ " front=" + ((org.lwjgl.sdl.SDLVideo.SDL_GetWindowFlags(mc.getWindow().handle()) & 0x200L) != 0) + " ex=" + Long.toHexString(org.lwjgl.system.windows.User32.GetWindowLongPtr(null, mine, -20)) + "/" + Long.toHexString(org.lwjgl.system.windows.User32.GetWindowLongPtr(null, game, -20));
+		} catch (ReflectiveOperationException e) {
+			throw new AssertionError(e);
+		}
+	}
+
 	private void guard() {
 		cmd("time set noon", "tp @s 0.5 -60 0.5 0 5", "item replace entity @s hotbar.0 with diamond_sword");
 		List<Module> all = java.util.stream.Stream.of("watermark", "inventory", "saturation", "hand_aura", "bloom").map(this::module).toList();
@@ -1400,6 +1923,7 @@ public final class Scenes implements FabricClientGameTest {
 		c.waitTicks(10);
 		check(Modules.STREAM_GUARD.enabled(), "switched itself off");
 		check(!Modules.GLINT.enabled(), "the glint shows in both pictures");
+		guardFullscreen();
 		recorded("world");
 		uncover(true);
 		recorded("world-yours");
@@ -1889,7 +2413,283 @@ public final class Scenes implements FabricClientGameTest {
 		client(mc -> mc.gui.setScreen(null));
 	}
 
+	private void reconnect(net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext server) {
+		String ip = c.computeOnClient(mc -> mc.getCurrentServer().ip);
+		check(dev.nyxclient.module.impl.AutoReconnect.wait(5, true, 0) == 100 && dev.nyxclient.module.impl.AutoReconnect.wait(5, true, 2) == 400 && dev.nyxclient.module.impl.AutoReconnect.wait(5, true, 90) == 6000 && dev.nyxclient.module.impl.AutoReconnect.wait(5, false, 9) == 100, "waiting times");
+		for (String no : new String[] {"You are banned from this server", "You are not white-listed on this server!", "You logged in from another location", "Kicked for spamming"}) check(dev.nyxclient.module.impl.AutoReconnect.pointless(no), no);
+		for (String yes : new String[] {"Server closed", "Kicked: server is restarting", "Timed out", "Connection reset", "Internal Exception: urban legend"}) check(!dev.nyxclient.module.impl.AutoReconnect.pointless(yes), yes);
+		// The row in the pause menu.
+		client(mc -> dev.nyxclient.module.impl.AutoReconnect.rejoin(mc));
+		playing("the reconnect button");
+		client(mc -> {
+			Modules.AUTO_RECONNECT.setEnabled(true);
+			((dev.nyxclient.module.Setting.Slider) Modules.AUTO_RECONNECT.settings.getFirst()).set(2f);
+		});
+		server.runCommand("kick @a Server closed");
+		c.waitFor(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen);
+		shot("reconnect-counts", 5);
+		playing("auto reconnect");
+		server.runCommand("kick @a You are banned");
+		c.waitFor(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen);
+		c.waitTicks(80);
+		shot("reconnect-banned", 1);
+		check(c.computeOnClient(mc -> mc.gui.screen() instanceof net.minecraft.client.gui.screens.DisconnectedScreen), "came back after a ban");
+		// Nobody answers: it keeps trying and waits longer.
+		client(mc -> {
+			Modules.AUTO_RECONNECT.stop();
+			Modules.AUTO_RECONNECT.connecting(new net.minecraft.client.multiplayer.ServerData("x", "127.0.0.1:1", net.minecraft.client.multiplayer.ServerData.Type.OTHER));
+			mc.gui.setScreen(new net.minecraft.client.gui.screens.DisconnectedScreen(new net.minecraft.client.gui.screens.TitleScreen(), net.minecraft.network.chat.Component.literal("Connection lost"), net.minecraft.network.chat.Component.literal("Timed out")));
+		});
+		int tries = 0;
+		for (int i = 0; i < 60 && tries < 2; i++) {
+			c.waitTicks(10);
+			tries = c.computeOnClient(mc -> Modules.AUTO_RECONNECT.tries());
+		}
+		check(tries == 2, "tries: " + tries);
+		client(mc -> Modules.AUTO_RECONNECT.setEnabled(false));
+		client(mc -> dev.nyxclient.module.impl.AutoReconnect.join(new net.minecraft.client.multiplayer.ServerData("test", ip, net.minecraft.client.multiplayer.ServerData.Type.OTHER)));
+		playing("joining again");
+	}
+
+	private void playing(String after) {
+		for (int i = 0; i < 300; i++) {
+			c.waitTicks(1);
+			if (c.computeOnClient(mc -> mc.player != null && mc.level != null && mc.gui.screen() == null)) {
+				c.waitTicks(20);
+				return;
+			}
+		}
+		c.takeScreenshot("not-back");
+		throw new AssertionError("not back in the game after " + after);
+	}
+
+	/** A bare guest: goes through the tunnel and says a name. The answer is the packet that ends the login, or the HTTP status. */
+	private java.util.concurrent.CompletableFuture<Integer> knock(java.net.URI to, String key, String name) {
+		var got = new java.util.concurrent.CompletableFuture<Integer>();
+		java.net.http.HttpClient.newHttpClient().newWebSocketBuilder().subprotocols("nyx-world-1", key).buildAsync(to, new java.net.http.WebSocket.Listener() {
+			private final net.minecraft.network.FriendlyByteBuf all = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+			private boolean packed;
+
+			@Override
+			public java.util.concurrent.CompletionStage<?> onBinary(java.net.http.WebSocket w, java.nio.ByteBuffer data, boolean last) {
+				all.writeBytes(data);
+				while (all.isReadable()) {
+					all.markReaderIndex();
+					int length = all.readVarInt();
+					if (all.readableBytes() < length) {
+						all.resetReaderIndex();
+						break;
+					}
+					var p = new net.minecraft.network.FriendlyByteBuf(all.readBytes(length));
+					if (packed) p.readVarInt();
+					int id = p.readVarInt();
+					if (id == 3) packed = true;
+					else if (id == 4) {
+						// Fabric asks what mods there are: "I don't know".
+						var a = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+						if (packed) a.writeVarInt(0);
+						a.writeVarInt(2).writeVarInt(p.readVarInt()).writeBoolean(false);
+						byte[] out = new byte[a.readableBytes() + 1];
+						out[0] = (byte) a.readableBytes();
+						a.readBytes(out, 1, out.length - 1);
+						w.sendBinary(java.nio.ByteBuffer.wrap(out), true);
+					} else {
+						got.complete(id);
+						w.abort();
+						return null;
+					}
+				}
+				w.request(1);
+				return null;
+			}
+		}).whenComplete((w, e) -> {
+			if (e != null) {
+				var why = e instanceof java.util.concurrent.CompletionException c2 ? c2.getCause() : e;
+				if (why instanceof java.net.http.WebSocketHandshakeException h) got.complete(h.getResponse().statusCode());
+				else got.completeExceptionally(why);
+				return;
+			}
+			var b = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+			var in = new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+			in.writeVarInt(0).writeVarInt(net.minecraft.SharedConstants.getCurrentVersion().protocolVersion()).writeUtf("127.0.0.1").writeShort(1);
+			in.writeVarInt(2);
+			b.writeVarInt(in.readableBytes()).writeBytes(in);
+			in.clear();
+			in.writeVarInt(0).writeUtf(name).writeUUID(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(name));
+			b.writeVarInt(in.readableBytes()).writeBytes(in);
+			byte[] all = new byte[b.readableBytes()];
+			b.readBytes(all);
+			w.sendBinary(java.nio.ByteBuffer.wrap(all), true);
+		});
+		return got;
+	}
+
+	private dev.nyxclient.host.WorldHost.Guest guest(String name) {
+		c.waitFor(mc -> dev.nyxclient.host.WorldHost.guests().stream().anyMatch(q -> q.name.equals(name)), 200);
+		return dev.nyxclient.host.WorldHost.guests().stream().filter(q -> q.name.equals(name)).findFirst().orElseThrow();
+	}
+
+	/** Your world for friends: who gets in, who doesn't, and that nothing stays open. With NYX_REAL, the path of their program, it goes over Cloudflare. */
+	private void host() {
+		boolean real = System.getenv("NYX_REAL") != null;
+		try {
+			check(dev.nyxclient.host.TunnelGuest.valid("a-b-c.AAAAAAAAAAAAAAAAAAAAAA"), "a good code");
+			for (String bad : List.of("", "evil.com/x.AAAAAAAAAAAAAAAAAAAAAA", "a.b.AAAAAAAAAAAAAAAAAAAAAA", "a@b.AAAAAAAAAAAAAAAAAAAAAA", "abc.short")) check(!dev.nyxclient.host.TunnelGuest.valid(bad), "took " + bad);
+			if (real) {
+				var program = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nyxclient/cloudflared/cloudflared.exe");
+				java.nio.file.Files.createDirectories(program.getParent());
+				java.nio.file.Files.copy(java.nio.file.Path.of(System.getenv("NYX_REAL")), program);
+			}
+			dev.nyxclient.host.WorldHost.local = !real;
+			client(mc -> {
+				mc.getSingleplayerServer().getPlayerList().getPlayers();
+				mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxHostScreen(null));
+			});
+			c.waitFor(mc -> dev.nyxclient.host.WorldHost.ready() != null, 200);
+			shot("host-closed", 30);
+			check(Boolean.TRUE.equals(dev.nyxclient.host.WorldHost.ready()), "Cloudflare's program isn't there");
+			client(mc -> dev.nyxclient.host.WorldHost.open(mc, false));
+			shot("host-opening", 3);
+			c.waitFor(mc -> dev.nyxclient.host.WorldHost.state() == dev.nyxclient.host.WorldHost.State.OPEN, 1800);
+			shot("host-open", 30);
+			String[] code = dev.nyxclient.host.WorldHost.code().split("\\.");
+			var to = java.net.URI.create(real ? "wss://" + code[0] + ".trycloudflare.com/" : "ws://127.0.0.1:" + dev.nyxclient.host.WorldHost.port() + "/");
+			check(knock(to, "AAAAAAAAAAAAAAAAAAAAAA", "Wrong").join() == 403, "a wrong key got through");
+			// Mojang can't know these guests, so the first check is that they are turned away while it is asked.
+			var profile = new com.mojang.authlib.GameProfile(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID("Faker"), "Faker");
+			check(world.getServer().computeOnServer(s -> dev.nyxclient.host.WorldHost.refusal(profile)).getString().contains("confirmed"), "an account nobody confirmed got in");
+			world.getServer().runOnServer(s -> s.setUsesAuthentication(false));
+			// That screen shows guests itself, the card is for everywhere else.
+			closeScreen();
+			var yes = knock(to, code[1], "Anna");
+			var anna = guest("Anna");
+			c.waitTicks(20);
+			check(anna.waiting() && !yes.isDone(), "the host wasn't asked: " + anna.word + anna.waiting() + yes);
+			check(dev.nyxclient.ui.Notices.titles().stream().anyMatch(t -> t.contains("Anna")), "no card said so");
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxHostScreen(null)));
+			var other = knock(to, code[1], "Bert");
+			var bert = guest("Bert");
+			shot("host-asked", 20);
+			dev.nyxclient.host.WorldHost.answer(anna, true);
+			dev.nyxclient.host.WorldHost.answer(bert, false);
+			// 2 is "you are in", 0 the refusal.
+			waitFor(yes);
+			waitFor(other);
+			check(yes.join() == 2 && other.join() == 0, "let in: " + yes.join() + ", refused: " + other.join());
+			var again = knock(to, code[1], "Bert");
+			waitFor(again);
+			check(again.join() == 0, "the refused one came back in");
+			dev.nyxclient.host.WorldHost.ban(anna);
+			var banned = knock(to, code[1], "Anna");
+			waitFor(banned);
+			check(banned.join() == 0, "the banned one came in");
+			var me = knock(to, code[1], c.computeOnClient(mc -> mc.getUser().getName()));
+			waitFor(me);
+			check(me.join() == 0, "someone came in as the host");
+			shot("host-people", 20);
+			dev.nyxclient.host.WorldHost.unban(anna.id);
+			client(mc -> dev.nyxclient.host.WorldHost.renew());
+			check(knock(to, code[1], "Old").join() == 403, "the old code still works");
+			int port = c.computeOnClient(mc -> mc.getSingleplayerServer().getPort());
+			client(mc -> dev.nyxclient.host.WorldHost.stop());
+			c.waitTicks(5);
+			for (int p : new int[] {port, to.getPort()}) {
+				if (p <= 0) continue;
+				try (var s = new java.net.Socket("127.0.0.1", p)) {
+					throw new AssertionError("something still listens");
+				} catch (java.io.IOException e) {
+					// Closed, as it should be.
+				}
+			}
+			check(!c.computeOnClient(mc -> mc.getSingleplayerServer().isPublished()), "the world stayed open");
+			check(ProcessHandle.allProcesses().noneMatch(p -> p.info().command().orElse("").contains("nyxclient")), "cloudflared kept running");
+			try (var zips = java.nio.file.Files.walk(dev.nyxclient.host.WorldHost.backups())) {
+				var zip = zips.filter(p -> p.toString().endsWith(".zip")).max(java.util.Comparator.naturalOrder()).orElseThrow();
+				try (var z = new java.util.zip.ZipFile(zip.toFile())) {
+					check(z.stream().anyMatch(e -> e.getName().endsWith("/level.dat")) && z.stream().anyMatch(e -> e.getName().endsWith(".mca")), "the backup is not a world");
+				}
+			}
+			check(world.getServer().computeOnServer(s -> !s.overworld().noSave), "saving stayed off");
+			closeScreen();
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.NyxPauseScreen()));
+			shot("host-pause", 25);
+			client(mc -> mc.gui.setScreen(null));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		} finally {
+			client(mc -> dev.nyxclient.host.WorldHost.stop());
+			world.getServer().runOnServer(s -> s.setUsesAuthentication(true));
+			dev.nyxclient.host.WorldHost.local = false;
+		}
+	}
+
+	private void waitFor(java.util.concurrent.CompletableFuture<?> f) {
+		c.waitFor(mc -> f.isDone(), 400);
+	}
+
+	/** The other end: a real client joins through the tunnel, twice, as after a lost connection. */
+	private void guest(int port) {
+		String key = "abcdefghijklmnopqrstuv";
+		var route = dev.nyxclient.host.TunnelGuest.route;
+		try (var end = new dev.nyxclient.host.TunnelHost(port, 2, key)) {
+			dev.nyxclient.host.TunnelGuest.route = n -> "ws://127.0.0.1:" + end.port() + "/";
+			var said = new java.util.concurrent.atomic.AtomicReference<>("");
+			client(mc -> dev.nyxclient.host.TunnelGuest.join(mc, new dev.nyxclient.screen.menu.NyxServerScreen(null), "world.wrongwrongwrongwrongww", said::set));
+			c.waitFor(mc -> !said.get().isEmpty(), 200);
+			check(said.get().contains("no longer valid"), "wrong key said " + said);
+			String clip = c.computeOnClient(mc -> mc.keyboardHandler.getClipboard());
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null)));
+			c.waitTicks(20);
+			client(mc -> press(mc, "Code"));
+			c.waitTicks(15);
+			c.getInput().typeChars("world." + key);
+			shot("guest-code", 15);
+			c.getInput().pressKey(InputConstants.KEY_RETURN);
+			c.waitFor(mc -> mc.player != null && mc.level != null, 600);
+			c.waitTicks(40);
+			String ip = c.computeOnClient(mc -> mc.getCurrentServer().ip);
+			check(dev.nyxclient.host.TunnelGuest.is(ip), "not through the tunnel: " + ip);
+			client(mc -> dev.nyxclient.module.impl.AutoReconnect.rejoin(mc));
+			c.waitTicks(10);
+			c.waitFor(mc -> mc.player != null && mc.level != null, 600);
+			c.waitTicks(20);
+			client(mc -> mc.keyboardHandler.setClipboard(clip));
+			client(mc -> mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE));
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		} finally {
+			dev.nyxclient.host.TunnelGuest.route = route;
+			client(mc -> dev.nyxclient.host.TunnelGuest.close());
+		}
+	}
+
+	/** Runs a button of the bar at the bottom by its name. */
+	private void press(Minecraft mc, String label) {
+		try {
+			var actions = mc.gui.screen().getClass().getDeclaredMethod("actions");
+			actions.setAccessible(true);
+			for (Object a : (List<?>) actions.invoke(mc.gui.screen())) {
+				var name = a.getClass().getDeclaredMethod("label");
+				var run = a.getClass().getDeclaredMethod("run");
+				name.setAccessible(true);
+				run.setAccessible(true);
+				if (name.invoke(a).equals(label)) ((Runnable) run.invoke(a)).run();
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+	}
+
 	private void server() {
+		try (var server = c.worldBuilder().createServer()) {
+			int port;
+			try (var connection = server.connect()) {
+				connection.waitForChunksRender();
+				port = Integer.parseInt(c.computeOnClient(mc -> mc.getCurrentServer().ip).replaceAll(".*:", ""));
+			}
+			guest(port);
+			vanillaTitle();
+		}
 		try (var server = c.worldBuilder().createServer(); var connection = server.connect()) {
 			connection.waitForChunksRender();
 			client(mc -> {
@@ -1901,6 +2701,9 @@ public final class Scenes implements FabricClientGameTest {
 			c.getInput().releaseKey(o -> o.keyPlayerList);
 			String ip = c.computeOnClient(mc -> mc.getCurrentServer() == null ? "" : mc.getCurrentServer().ip);
 			check(!ip.isEmpty(), "no current server");
+			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.NyxPauseScreen()));
+			shot("pause-server", 20);
+			reconnect(server);
 			client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.menu.NyxServerScreen(null)));
 			c.waitTicks(10);
 			client(mc -> {

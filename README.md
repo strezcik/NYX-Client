@@ -19,6 +19,14 @@ Put one of the two in your mods folder together with Fabric API.
 - `src/plus`: what Nyx+ adds
 - `src/gametest`, `src/plustest`: tests that play the game (`./gradlew runClientGameTest`)
 
+## Languages
+
+English, German, Turkish, Italian and Spanish. The texts are in `src/main/resources/assets/nyxclient/translations`, the ones only Nyx+ has in `src/plus/resources`. Each is looked up by its English text; `#` stands for any number.
+
+## New version
+
+Raise `version` in `gradle.properties`, build both and make a release with the tag `v<version>`. Attach the jars as `NyxClient-<version>+<minecraft>.jar` and `NyxClientPlus-<version>+<minecraft>.jar`. The launcher installs them the next time somebody presses Play.
+
 ## License
 
 Copyright (C) 2026 strezcik. Nyx is free software under the [GNU General Public License v3.0](LICENSE): use, change and share it, as long as what you share stays open under the same license. It comes without any warranty.

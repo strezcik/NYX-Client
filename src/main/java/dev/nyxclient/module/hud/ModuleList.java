@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.module.Module;
@@ -32,7 +33,7 @@ public final class ModuleList extends HudModule {
 	}
 
 	private static float textWidth(Module m) {
-		return Text.width(Face.SEMIBOLD, SIZE, m.name.getString(), 0);
+		return Text.width(Face.SEMIBOLD, SIZE, Lang.tr(m.name.getString()), 0);
 	}
 
 	private List<Module> sorted() {
@@ -65,7 +66,7 @@ public final class ModuleList extends HudModule {
 			float rx = right ? w - tw + slide : -slide;
 			if (background.get()) Glass.fill(g, rx, y, tw, ROW, 0, Anim.alpha(a * 0.5f) << 24 | 0x0B0B0E);
 			Glass.fill(g, right ? rx + tw - 1 : rx, y, 1, ROW, 0, Anim.white(a * 0.9f));
-			Text.draw(g, Face.SEMIBOLD, SIZE, m.name.getString(), rx + PAD, y + 1.4f, Anim.white(a * 0.95f), 0);
+			Text.draw(g, Face.SEMIBOLD, SIZE, Lang.tr(m.name.getString()), rx + PAD, y + 1.4f, Anim.white(a * 0.95f), 0);
 			y += ROW * a;
 		}
 	}

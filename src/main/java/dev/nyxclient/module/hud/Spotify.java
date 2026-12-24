@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -77,7 +78,7 @@ public final class Spotify extends HudModule {
 			}
 			x = 45;
 		}
-		String title = t == null ? "Nothing playing" : t.title(), artist = t == null ? "Open Spotify to see it here" : t.artist();
+		String title = t == null ? Lang.tr("Nothing playing") : t.title(), artist = t == null ? Lang.tr("Open Spotify to see it here") : t.artist();
 		Text.draw(g, Face.SEMIBOLD, 8.5f, Text.fit(Face.SEMIBOLD, 8.5f, title, right - x), x, 6.5f, Anim.white(0.96f), 0);
 		Text.draw(g, Face.MEDIUM, 7, Text.fit(Face.MEDIUM, 7, artist, right - x), x, 17.5f, Anim.white(0.55f), 0);
 		if (buttons.get()) {

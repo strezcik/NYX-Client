@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.ui.Lang;
 import com.google.gson.Gson;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
@@ -201,17 +202,17 @@ public final class NyxWorldScreen extends NyxListScreen<LevelSummary> {
 			Ui.text(g, tc, tagX + 7, y + 15, Anim.white(a * 0.75f));
 			tagX -= 5;
 		}
-		Component ver = Type.small(s.getWorldVersionName().getString());
+		Component ver = Type.SMALL.raw(s.getWorldVersionName().getString());
 		Ui.text(g, ver, right - Ui.textWidth(ver), y + 36, Anim.white(a * 0.4f));
 
 		float room = Math.min(tagX, right - Ui.textWidth(ver)) - tx - 12;
-		Ui.textClipped(g, Type.body(s.getLevelName()), tx, y + 13, room, Anim.white(a));
+		Ui.textClipped(g, Type.BODY.raw(s.getLevelName()), tx, y + 13, room, Anim.white(a));
 		String mode = capitalise(s.getGameMode().getName());
 		String info = s.isLocked() || !s.primaryActionActive()
 			? s.getInfo().getString()
 			: mode + "  ·  " + played(s.getLastPlayed());
 		Ui.textClipped(g, Type.small(info), tx, y + 29, room, Anim.white(a * 0.62f));
-		Ui.textClipped(g, Type.small(s.getLevelId()), tx, y + 41, room, Anim.white(a * 0.32f));
+		Ui.textClipped(g, Type.SMALL.raw(s.getLevelId()), tx, y + 41, room, Anim.white(a * 0.32f));
 	}
 
 	private static String capitalise(String s) {
@@ -228,7 +229,7 @@ public final class NyxWorldScreen extends NyxListScreen<LevelSummary> {
 		if (min < 60 * 24) return "Played " + (min / 60) + " h ago";
 		LocalDate day = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate();
 		if (day.equals(LocalDate.now().minusDays(1))) return "Played yesterday";
-		return "Played " + day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault()));
+		return Lang.tr("Played %s", day.format(DateTimeFormatter.ofPattern("d MMM yyyy", Lang.locale())));
 	}
 
 	@Override

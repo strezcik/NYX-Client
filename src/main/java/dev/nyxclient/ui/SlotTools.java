@@ -66,7 +66,7 @@ public final class SlotTools {
 		if (asked != s.getItem() || released) askedAt = now;
 		asked = s.getItem();
 		released = false;
-		Minecraft.getInstance().gui.hud.setOverlayMessage(Component.literal(twice ? "This item is locked. Press again to drop it" : "This item is locked"), false);
+		Minecraft.getInstance().gui.hud.setOverlayMessage(Component.literal(Lang.tr(twice ? "This item is locked. Press again to drop it" : "This item is locked")), false);
 		return false;
 	}
 

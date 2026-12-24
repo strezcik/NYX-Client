@@ -1,5 +1,7 @@
 package dev.nyxclient.mixin;
 
+import net.minecraft.world.level.Level;
+import dev.nyxclient.ui.Lang;
 import net.minecraft.network.protocol.game.ClientboundRemoveEntitiesPacket;
 import dev.nyxclient.ui.Instant;
 import dev.nyxclient.ui.KeptPacks;
@@ -46,6 +48,11 @@ abstract class PacketListenerMixin {
 		if (volume > 0) original.call(level, x, y, z, sound, source, volume, pitch, delay);
 	}
 
+	@Inject(method = "handleEntityEvent", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;handleEntityEvent(B)V"))
+	private void nyx$died(ClientboundEntityEventPacket packet, CallbackInfo ci) {
+		if (packet.getEventId() == net.minecraft.world.entity.EntityEvent.DEATH) dev.nyxclient.ui.KillFx.died(packet.getEntity(Minecraft.getInstance().level));
+	}
+
 	@Inject(method = "handleRemoveEntities", at = @At("RETURN"))
 	private void nyx$removed(ClientboundRemoveEntitiesPacket packet, CallbackInfo ci) {
 		packet.entityIds().forEach((int id) -> Instant.confirmed(id));
@@ -61,9 +68,11 @@ abstract class PacketListenerMixin {
 		if (!Modules.DEATH_SPOT.enabled() || StreamGuard.on()) return;
 		Minecraft mc = Minecraft.getInstance();
 		String at = mc.player.getBlockX() + " " + mc.player.getBlockY() + " " + mc.player.getBlockZ();
-		String where = mc.level.dimension().identifier().getPath().replace('_', ' ');
-		mc.gui.hud.getChat().addClientSystemMessage(Component.literal("You died at ")
+		var dimension = mc.level.dimension();
+		String where = dimension == Level.OVERWORLD ? Lang.tr("Overworld") : dimension == Level.NETHER ? "Nether" : dimension == Level.END ? Lang.tr("End") : dimension.identifier().getPath().replace('_', ' ');
+		String[] parts = Lang.tr("You died at %s in the %s", "\n", where).split("\n", 2);
+		mc.gui.hud.getChat().addClientSystemMessage(Component.literal(parts[0])
 			.append(Component.literal(at).withStyle(s -> s.withUnderlined(true).withClickEvent(new ClickEvent.CopyToClipboard(at))))
-			.append(" in the " + where));
+			.append(parts[1]));
 	}
 }

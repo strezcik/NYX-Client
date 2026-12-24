@@ -39,9 +39,11 @@ import org.joml.Vector3fc;
 /** Soft light and water drawn into the world with a shader of their own: puddles, jump circles, floating particles. */
 public final class WorldFx {
 	private static final DepthStencilState FLAT = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1f, 10f), FREE = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
-	private static final RenderType PUDDLE = type("puddle", "PUDDLE", FLAT), RING = type("ring", "RING", FLAT), WALL = type("wall", "WALL", FREE), MOTE = type("mote", "MOTE", FREE);
-	/** Plain color; the second one also behind walls. */
-	public static final RenderType PLAIN = type("plain", "PLAIN", FLAT), PLAIN_THROUGH = type("plain_through", "PLAIN", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
+	public static final RenderType PUDDLE = type("puddle", "PUDDLE", FLAT), RING = type("ring", "RING", FLAT), WALL = type("wall", "WALL", FREE), MOTE = type("mote", "MOTE", FREE), TRAIL = type("trail", "TRAIL", FREE), TRAIL_THROUGH = type("trail_through", "TRAIL", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
+	/** Plain color. */
+	static final RenderType PLAIN = type("plain", "PLAIN", FLAT);
+	/** Sides of blocks with a thin outline that stays equally thin at any distance; the second one also behind walls. */
+	public static final RenderType BLOCKS = type("blocks", "BLOCKS", FLAT), BLOCKS_THROUGH = type("blocks_through", "BLOCKS", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
 
 	private static final int PUDDLES = 24;
 	/** Four fixed random numbers for each floating particle. */
@@ -80,6 +82,10 @@ public final class WorldFx {
 
 	public static void tick(Minecraft mc) {
 		boolean world = mc.level != null && mc.player != null;
+		LightLevels.tick(mc);
+		Trails.tick(mc);
+		BlockFx.tick(mc);
+		if (!world) KillFx.clear();
 		if (world && Modules.JUMPS.enabled()) jumps(mc);
 		else {
 			GROUND.clear();
@@ -140,6 +146,10 @@ public final class WorldFx {
 		if (mc.level == null || mc.player == null) return;
 		if (wetCount > 0) add(nodes, PUDDLE, v -> puddles(mc, v, camera));
 		if (!JUMPS.isEmpty()) jumps(nodes, camera);
+		LightLevels.submit(mc, nodes, camera);
+		Trails.submit(mc, nodes, camera);
+		KillFx.submit(mc, nodes, camera);
+		BlockFx.submit(mc, nodes, camera);
 		if (Modules.MOTES.enabled()) add(nodes, MOTE, v -> motes(mc, v, camera));
 	}
 
@@ -244,7 +254,7 @@ public final class WorldFx {
 		return v - Math.floor(v / size) * size;
 	}
 
-	private static float hash(int i, int salt) {
+	static float hash(int i, int salt) {
 		int h = i * 0x9E3779B1 + salt * 0x85EBCA6B;
 		h = (h ^ h >>> 15) * 0xC2B2AE35;
 		return ((h ^ h >>> 13) & 0xFFFFFF) / (float) 0x1000000;

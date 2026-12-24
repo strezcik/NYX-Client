@@ -1,5 +1,6 @@
 package dev.nyxclient;
 
+import dev.nyxclient.ui.Lang;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -154,7 +155,7 @@ public final class Accounts {
 			status = "Leave the world first";
 			return;
 		}
-		run("Signing in as " + login.name, () -> {
+		run(Lang.tr("Signing in as %s", login.name), () -> {
 			JsonObject o = login.json;
 			if (number(o, "expires_at") < System.currentTimeMillis() / 1000 + 60) {
 				JsonObject t = form(MICROSOFT + "token", "client_id", client, "grant_type", "refresh_token", "refresh_token", text(o, "refresh_token"), "scope", SCOPE);

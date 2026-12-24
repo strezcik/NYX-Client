@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import dev.nyxclient.screen.menu.NyxGuideScreen;
 import dev.nyxclient.ui.VanillaStyle;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import dev.nyxclient.module.Modules;
@@ -33,7 +34,8 @@ abstract class GuiMixin {
 			return new NyxPauseScreen();
 		}
 		if (screen instanceof TitleScreen && VanillaStyle.menu(Modules.MENU_TITLE)) {
-			return NyxLockScreen.unlocked || !Modules.MENU_LOCK.get() ? new NyxTitleScreen() : new NyxLockScreen();
+			if (!NyxLockScreen.unlocked && Modules.MENU_LOCK.get()) return new NyxLockScreen();
+			return NyxGuideScreen.due() ? new NyxGuideScreen() : new NyxTitleScreen();
 		}
 		if (screen instanceof SelectWorldScreen worlds && VanillaStyle.menu(Modules.MENU_WORLDS)) {
 			return new NyxWorldScreen(((ScreenParents.Worlds) worlds).nyx$parent());

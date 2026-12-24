@@ -1,5 +1,6 @@
 package dev.nyxclient.screen.menu;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
 import dev.nyxclient.ui.Sky;
@@ -9,7 +10,6 @@ import dev.nyxclient.ui.text.Face;
 import dev.nyxclient.ui.text.Text;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -51,7 +51,7 @@ public final class NyxLockScreen extends NyxMenu {
 	protected void content(GuiGraphicsExtractor g, float t) {
 		float u = unlock.get();
 		if (u > 0.985f) {
-			minecraft.gui.setScreen(new NyxTitleScreen());
+			minecraft.gui.setScreen(NyxGuideScreen.due() ? new NyxGuideScreen() : new NyxTitleScreen());
 			return;
 		}
 		float w = Ui.width(), h = Ui.height();
@@ -75,7 +75,7 @@ public final class NyxLockScreen extends NyxMenu {
 
 		g.pose().pushMatrix();
 		g.pose().translate(0, rise);
-		String date = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.getDefault()));
+		String date = now.format(DateTimeFormatter.ofPattern(Lang.tr("EEEE, d MMMM"), Lang.locale()));
 		float dw = Text.width(Face.DISPLAY_MEDIUM, 15, date, 0);
 		float cy = h * 0.5f - 92;
 		Text.draw(g, Face.DISPLAY_MEDIUM, 15, date, w / 2f - dw / 2f, cy, Anim.white(a * 0.75f), 0);

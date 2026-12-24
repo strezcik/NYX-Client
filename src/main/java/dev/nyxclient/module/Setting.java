@@ -10,7 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 
 /** A value a module exposes in its settings panel and saves to the config. */
-public abstract sealed class Setting<T> permits Setting.Toggle, Setting.Slider, Setting.Choice, Setting.Text, Setting.Key {
+public abstract sealed class Setting<T> permits Setting.Action, Setting.Toggle, Setting.Slider, Setting.Choice, Setting.Text, Setting.Key {
 	public final String id;
 	public final Component name;
 	protected T value;
@@ -36,6 +36,27 @@ public abstract sealed class Setting<T> permits Setting.Toggle, Setting.Slider, 
 
 	/** Bad or missing values keep the default instead of failing the whole config. */
 	abstract void load(JsonElement json);
+
+	/** A button; there is nothing to save. */
+	public static final class Action extends Setting<Boolean> {
+		public final java.util.function.Supplier<String> button;
+		public final Runnable run;
+
+		public Action(String id, String name, java.util.function.Supplier<String> button, Runnable run) {
+			super(id, Component.literal(name), false);
+			this.button = button;
+			this.run = run;
+		}
+
+		@Override
+		JsonElement save() {
+			return new JsonPrimitive(false);
+		}
+
+		@Override
+		void load(JsonElement json) {
+		}
+	}
 
 	public static final class Toggle extends Setting<Boolean> {
 		public Toggle(String id, String name, boolean value) {

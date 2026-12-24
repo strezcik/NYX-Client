@@ -25,6 +25,7 @@ public final class WorldLayer {
 		if (Modules.HITBOXES.enabled()) hitboxes(mc, partial);
 		if (Modules.CHUNKS.enabled()) chunkBorders(mc);
 		if (Modules.TRAJECTORY.enabled()) Trajectory.draw(mc, partial);
+		BlockFx.draw(mc);
 		Modules.PIE_FINDER.draw();
 	}
 

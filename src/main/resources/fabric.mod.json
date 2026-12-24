@@ -11,6 +11,12 @@
 		"client": ["dev.nyxclient.Nyx"]
 	},
 	"mixins": ["nyxclient.mixins.json"${plusMixins}],
+	"custom": {
+		"lithium:options": {
+			"mixin.world.block_entity_ticking.sleeping.chest_animation": false,
+			"mixin.world.block_entity_ticking.sleeping.shulker_box": false
+		}
+	},
 	"depends": {
 		"fabricloader": ">=0.20.1",
 		"minecraft": "~26.3",

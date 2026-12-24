@@ -19,7 +19,16 @@ public final class Type {
 		}
 
 		public MutableComponent of(Component text) {
+			return raw(Lang.tr(text));
+		}
+
+		/** Names, addresses and whatever else somebody typed: never translated. */
+		public MutableComponent raw(Component text) {
 			return text.copy().withStyle(s -> s.withFont(tag));
+		}
+
+		public MutableComponent raw(String text) {
+			return raw(Component.literal(text));
 		}
 	}
 

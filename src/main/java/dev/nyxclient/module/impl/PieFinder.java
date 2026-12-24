@@ -1,5 +1,6 @@
 package dev.nyxclient.module.impl;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.mixin.PieChartAccess;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.Flag;
@@ -93,7 +94,7 @@ public final class PieFinder extends Flag {
 	}
 
 	private static void say(String text) {
-		mc().gui.hud.getChat().addClientSystemMessage(Component.literal(text));
+		mc().gui.hud.getChat().addClientSystemMessage(Component.literal(Lang.tr(text)));
 	}
 
 	/** Names in the chart that count. */
@@ -144,7 +145,7 @@ public final class PieFinder extends Flag {
 				wait = REREAD;
 				Set<String> found = chart();
 				if (found.isEmpty()) return;
-				say("The pie chart lists " + String.join(", ", found).replace('_', ' ') + ". Stay still");
+				say(Lang.tr("The pie chart lists %s. Stay still", String.join(", ", found).replace('_', ' ')));
 				hold(here);
 			}
 			case STILL -> {
@@ -200,7 +201,7 @@ public final class PieFinder extends Flag {
 		if (--wait > 0) return;
 		Set<String> now = chart();
 		for (String n : now) last.put(n, distance);
-		mc().gui.hud.setOverlayMessage(Component.literal(distance + " chunks: " + (now.isEmpty() ? "nothing" : String.join(", ", now).replace('_', ' '))), false);
+		mc().gui.hud.setOverlayMessage(Component.literal(Lang.tr("%s chunks: %s", distance, now.isEmpty() ? Lang.tr("nothing") : String.join(", ", now).replace('_', ' '))), false);
 		if (!now.isEmpty() && distance > NEAREST) {
 			distance--;
 			lower();
@@ -245,14 +246,14 @@ public final class PieFinder extends Flag {
 		shown = spots.get(best);
 		String name = best.replace('_', ' ');
 		goal = shown.size() == 1 ? shown.iterator().next() : next(here, shown, start);
-		String where = " " + goal.getMiddleBlockX() + ", " + goal.getMiddleBlockZ();
+		String where = goal.getMiddleBlockX() + ", " + goal.getMiddleBlockZ();
 		if (shown.size() == 1 || goal.equals(here)) {
 			step = Step.DONE;
-			say(shown.size() == 1 ? "The " + name + " is in the chunk at" + where + ". Turn Pie Finder off and on to look for more" : "The " + name + " is in one of the " + shown.size() + " marked chunks");
+			say(shown.size() == 1 ? Lang.tr("The %s is in the chunk at %s. Turn Pie Finder off and on to look for more", name, where) : Lang.tr("The %s is in one of the %s marked chunks", name, shown.size()));
 			return;
 		}
 		step = Step.WALK;
-		say(shown.size() + " chunks are left for the " + name + ". Go to" + where + " (marked)");
+		say(Lang.tr("%s chunks are left for the %s. Go to %s (marked)", shown.size(), name, where));
 	}
 
 	/** The chunk from which another scan leaves the fewest, a near one if several do. */

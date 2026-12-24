@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
@@ -76,7 +77,7 @@ public final class Effects extends HudModule {
 			String name = e.getEffect().value().getDisplayName().getString();
 			if (e.getAmplifier() >= 1 && e.getAmplifier() <= 9) name += " " + Component.translatable("enchantment.level." + (e.getAmplifier() + 1)).getString();
 			int s = e.getDuration() / 20;
-			String time = e.isInfiniteDuration() ? "Infinite" : s >= 3600 ? s / 3600 + "h " + s / 60 % 60 + "m" : String.format("%d:%02d", s / 60, s % 60);
+			String time = e.isInfiniteDuration() ? Lang.tr("Infinite") : s >= 3600 ? Lang.tr(s / 3600 + "h " + s / 60 % 60 + "m") : String.format("%d:%02d", s / 60, s % 60);
 			// The last ten seconds pulse.
 			float a = !e.isInfiniteDuration() && s < 10 ? 0.6f + 0.35f * (float) Math.sin(System.currentTimeMillis() / 120.0) : 0.95f;
 			float tw = Text.width(Face.MEDIUM, 7f, time, 0);

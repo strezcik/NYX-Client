@@ -1,5 +1,6 @@
 package dev.nyxclient.mixin;
 
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Share;
@@ -48,6 +49,14 @@ abstract class GameRendererMixin {
 			gameRenderState.optionsRenderState.glintStrength = Modules.GLINT_STRENGTH.get() / 100;
 		}
 		if (Modules.MOTION_BLUR.enabled() && gameRenderState.shouldRenderLevel) gameRenderState.requestedPostEffects.add(Modules.MOTION_BLUR.effect());
+	}
+
+	/** Weaker fog lets the sky through at the horizon too, where only this color is. */
+	@ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/LevelRenderer;render(Lcom/mojang/blaze3d/resource/GraphicsResourceAllocator;ZLnet/minecraft/client/renderer/state/level/CameraRenderState;Lcom/mojang/renderpearl/api/buffers/GpuBufferSlice;Lorg/joml/Vector4f;ZZ)V"), index = 4)
+	private Vector4f nyx$horizon(Vector4f fog) {
+		var sky = gameRenderState.levelRenderState.skyRenderState;
+		if (!Modules.FOG.enabled() || fog.w >= 1 || sky.skybox != net.minecraft.world.level.dimension.DimensionType.Skybox.OVERWORLD || sky.skyColor == null) return fog;
+		return new Vector4f(sky.skyColor, 1).lerp(new Vector4f(fog.x, fog.y, fog.z, 1), fog.w);
 	}
 
 	@Inject(method = "renderLevel", at = @At("RETURN"))

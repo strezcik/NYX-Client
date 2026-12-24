@@ -1,5 +1,6 @@
 package dev.nyxclient.module.impl;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.Flag;
 import dev.nyxclient.module.Setting;
@@ -34,7 +35,7 @@ public final class Friends extends Flag {
 		boolean gone = list.remove(name.toLowerCase(Locale.ROOT));
 		if (!gone) list.add(name);
 		names.set(String.join(", ", list));
-		mc.gui.hud.setOverlayMessage(Component.literal(name + (gone ? " is no longer a friend" : " is now a friend")), false);
+		mc.gui.hud.setOverlayMessage(Component.literal(Lang.tr(gone ? "%s is no longer a friend" : "%s is now a friend", name)), false);
 		return true;
 	}
 }

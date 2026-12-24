@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.module.Setting;
 import dev.nyxclient.ui.Anim;
@@ -91,7 +92,7 @@ public final class Target extends HudModule {
 			if (egg.isEmpty()) Text.icon(g, '\ue0ac', 13, 19, 19, Anim.white(0.6f * a));
 			else Items.draw(g, egg, 11, 11);
 		}
-		String name = e == null ? "Target" : e.getName().getString(), far = e == null || !distance.get() || Minecraft.getInstance().player == null ? ""
+		String name = e == null ? Lang.tr("Target") : e.getName().getString(), far = e == null || !distance.get() || Minecraft.getInstance().player == null ? ""
 			: String.format(Locale.ROOT, "%.1f m", e.distanceTo(Minecraft.getInstance().player));
 		float fw = far.isEmpty() ? 0 : Text.width(Face.MEDIUM, 7, far, 0) + 6;
 		Text.draw(g, Face.SEMIBOLD, 9, Text.fit(Face.SEMIBOLD, 9, name, W - 45 - fw), 37, 8, Anim.white(0.95f * a), 0);

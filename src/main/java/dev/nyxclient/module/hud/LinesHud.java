@@ -1,5 +1,6 @@
 package dev.nyxclient.module.hud;
 
+import dev.nyxclient.ui.Lang;
 import dev.nyxclient.module.HudModule;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.text.Face;
@@ -23,7 +24,7 @@ abstract class LinesHud extends HudModule {
 	@Override
 	public float width() {
 		float w = 60;
-		for (Line l : lines(true)) w = Math.max(w, LABEL + Text.width(Face.SEMIBOLD, SIZE, l.value, 0));
+		for (Line l : lines(true)) w = Math.max(w, LABEL + Text.width(Face.SEMIBOLD, SIZE, Lang.tr(l.value), 0));
 		return w + PAD * 2;
 	}
 
@@ -37,8 +38,8 @@ abstract class LinesHud extends HudModule {
 		box(g, width(), height());
 		float y = PAD - 1;
 		for (Line l : lines(preview)) {
-			Text.draw(g, Face.MEDIUM, 7f, l.label, PAD, y + 0.8f, Anim.white(0.5f), 0);
-			Text.draw(g, Face.SEMIBOLD, SIZE, l.value, PAD + LABEL, y, Anim.white(0.95f), 0);
+			Text.draw(g, Face.MEDIUM, 7f, Lang.tr(l.label), PAD, y + 0.8f, Anim.white(0.5f), 0);
+			Text.draw(g, Face.SEMIBOLD, SIZE, Lang.tr(l.value), PAD + LABEL, y, Anim.white(0.95f), 0);
 			y += ROW;
 		}
 	}

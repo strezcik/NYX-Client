@@ -17,8 +17,12 @@ public final class Palette {
 	}
 
 	public static int argb(Setting.Choice c, float alpha) {
+		return argb(c.get(), alpha);
+	}
+
+	public static int argb(String name, float alpha) {
 		for (int i = 0; i < NAMES.length; i++) {
-			if (NAMES[i].equals(c.get())) return Anim.alpha(alpha) << 24 | RGB[i];
+			if (NAMES[i].equals(name)) return Anim.alpha(alpha) << 24 | RGB[i];
 		}
 		return Anim.white(alpha);
 	}

@@ -8,6 +8,7 @@ import com.mojang.renderpearl.backend.opengl.GlTexture;
 import dev.nyxclient.module.Module;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.screen.NyxPauseScreen;
+import java.nio.IntBuffer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -54,6 +55,7 @@ public final class StreamGuard {
 	private static long window, dc;
 	private static int fbo, x, y, w, h;
 	private static boolean visible;
+	private static boolean borderless;
 
 	private StreamGuard() {
 	}
@@ -82,6 +84,11 @@ public final class StreamGuard {
 	}
 
 	public static void tick(Minecraft mc) {
+		// In exclusive fullscreen the game has the monitor to itself and the private window stays unseen.
+		if (on() ? !borderless || mc.getWindow().isExclusiveFullscreen() : borderless) {
+			borderless = on();
+			mc.getWindow().setExclusiveFullscreen(!borderless && mc.options.exclusiveFullscreen().get());
+		}
 		if (!on()) {
 			if (PAUSED.isEmpty()) return;
 			for (Module m : PAUSED) m.setEnabled(true);
@@ -207,10 +214,12 @@ public final class StreamGuard {
 	}
 
 	private static void place(Minecraft mc) {
-		int nw = mc.getWindow().getWidth(), nh = mc.getWindow().getHeight();
 		try (MemoryStack stack = MemoryStack.stackPush()) {
 			POINT at = POINT.calloc(stack);
+			IntBuffer width = stack.mallocInt(1), height = stack.mallocInt(1);
 			long game = game(mc);
+			SDLVideo.SDL_GetWindowSizeInPixels(mc.getWindow().handle(), width, height);
+			int nw = width.get(0), nh = height.get(0);
 			User32.ClientToScreen(game, at);
 			// Directly above the game, whatever moved in front of what meanwhile.
 			long above = JNI.callPP(game, 3, GET_WINDOW);
