@@ -49,15 +49,14 @@ public final class HudEditor extends Screen {
 	private static List<HudModule> elements() {
 		List<HudModule> list = new ArrayList<>();
 		for (Module m : Modules.all()) {
-			if (m instanceof HudModule h && h.enabled()) list.add(h);
+			if (m instanceof HudModule h && h.enabled() && h.placeable()) list.add(h);
 		}
 		return list;
 	}
 
 	private static float[] rect(HudModule h) {
 		float sw = Ui.width(), sh = Ui.height(), s = h.scale.get();
-		float w = h.width() * s, hh = h.height() * s;
-		return new float[] {HudLayer.clamp(h.x.get() * sw, sw - w), HudLayer.clamp(h.y.get() * sh, sh - hh), w, hh};
+		return new float[] {h.left(sw), h.top(sh), h.width() * s, h.height() * s};
 	}
 
 	private @Nullable HudModule at(float mx, float my) {

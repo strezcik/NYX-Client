@@ -10,11 +10,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.phys.AABB;
@@ -188,7 +192,21 @@ public final class BlockFx {
 		pose.scale(size, size, size);
 		pose.translate(-x, -y, -z);
 		nodes.submitMovingBlock(pose, s, 0);
+		// Chests, shulker boxes, signs: their block model is empty, this is what you see of them.
+		BlockEntity entity = m.state.hasBlockEntity() ? level.getBlockEntity(m.pos) : null;
+		if (entity != null) entity(nodes, pose, entity, camera);
 		pose.popPose();
+	}
+
+	private static <T extends BlockEntity> void entity(SubmitNodeStorage nodes, PoseStack pose, T entity, Vec3 camera) {
+		Minecraft mc = Minecraft.getInstance();
+		BlockEntityRenderer<T, BlockEntityRenderState> renderer = mc.getBlockEntityRenderDispatcher().getRenderer(entity);
+		if (renderer == null) return;
+		BlockEntityRenderState s = renderer.createRenderState();
+		renderer.extractRenderState(entity, s, mc.getDeltaTracker().getGameTimeDeltaPartialTick(false), camera, null);
+		CameraRenderState eye = new CameraRenderState();
+		eye.pos = camera;
+		renderer.submit(s, pose, nodes, eye);
 	}
 
 	private static AABB bounds(BlockPos pos, BlockState state) {

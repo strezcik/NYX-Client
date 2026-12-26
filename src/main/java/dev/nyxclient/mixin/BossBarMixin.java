@@ -4,10 +4,15 @@ import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
 import dev.nyxclient.ui.VanillaStyle;
+import java.util.Map;
+import java.util.UUID;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.BossHealthOverlay;
+import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.world.BossEvent;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -16,19 +21,30 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Boss bars as slim white bars with their name in Inter. */
 @Mixin(BossHealthOverlay.class)
 abstract class BossBarMixin {
+	@Shadow
+	@Final
+	private Map<UUID, LerpingBossEvent> events;
 	@Unique
 	private boolean nyx$textWas;
 
 	@Inject(method = "extractRenderState", at = @At("HEAD"), cancellable = true)
 	private void nyx$begin(GuiGraphicsExtractor g, CallbackInfo ci) {
-		if (Modules.BOSS_BAR.enabled() && Modules.BOSS_BAR_HIDE.get()) {
+		if (Modules.BOSS_BAR.gone()) {
 			ci.cancel();
 			return;
 		}
 		nyx$textWas = VanillaStyle.active;
 		VanillaStyle.active = Modules.BOSS_BAR.enabled();
-		g.pose().pushMatrix();
-		g.pose().translate(0, Modules.COMPASS.bossBarShift());
+		if (!Modules.BOSS_BAR.enabled() || events.isEmpty()) {
+			g.pose().pushMatrix();
+			g.pose().translate(0, Modules.COMPASS.bossBarShift());
+			return;
+		}
+		// Minecraft starts one every 19 pixels and stops a third down the screen. Longer names stick out on both sides.
+		int bars = Math.min(events.size(), Math.max(1, (g.guiHeight() / 3 - 12 + 18) / 19));
+		float shift = Modules.COMPASS.bossBarShift();
+		Modules.BOSS_BAR.begin(g, g.guiWidth() / 2 - 91, 3 + shift, 182, bars * 19 - 4);
+		g.pose().translate(0, shift);
 	}
 
 	@Inject(method = "extractRenderState", at = @At("RETURN"))

@@ -30,7 +30,7 @@ public final class HudLayer {
 	/** Pushes the pose to the element's top-left and size; pair with popMatrix. */
 	public static void place(GuiGraphicsExtractor g, HudModule h, float sw, float sh) {
 		float s = h.scale.get();
-		float px = clamp(h.x.get() * sw, sw - h.width() * s), py = clamp(h.y.get() * sh, sh - h.height() * s);
+		float px = h.left(sw), py = h.top(sh);
 		g.pose().pushMatrix();
 		g.pose().translate(Ui.snap(px), Ui.snap(py));
 		g.pose().scale(s, s);

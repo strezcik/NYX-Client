@@ -332,15 +332,14 @@ public final class Modules {
 	public static final Profiles PROFILES = new Profiles();
 	public static final Panic PANIC = new Panic();
 	public static final Spotify SPOTIFY = new Spotify();
+	public static final SkyLyrics LYRICS = new SkyLyrics();
 	public static final Compass COMPASS = new Compass();
 	public static final Effects EFFECTS = new Effects();
 	public static final Flag BARS = new Flag("bars", Category.HUD, "Colored Bars", "Health from green to red, hunger in amber; hits flash white", true);
 	public static final Setting.Slider BARS_LOW = BARS.slider("low", "Warn below", 40, 10, 70, 5, "%");
-	public static final Flag SCOREBOARD = new Flag("scoreboard", Category.HUD, "Scoreboard", "The sidebar in Nyx glass", true);
+	public static final Movable SCOREBOARD = new Movable("scoreboard", "Scoreboard", "The sidebar in Nyx glass", true, "Hide the scoreboard");
 	public static final Setting.Toggle SCOREBOARD_NUMBERS = SCOREBOARD.toggle("numbers", "Show score numbers", false);
-	public static final Setting.Toggle SCOREBOARD_HIDE = SCOREBOARD.toggle("hide", "Hide the scoreboard", false);
-	public static final Flag BOSS_BAR = new Flag("boss_bar", Category.HUD, "Boss Bar", "Slim Nyx bars for bosses and events", true);
-	public static final Setting.Toggle BOSS_BAR_HIDE = BOSS_BAR.toggle("hide", "Hide boss bars", false);
+	public static final Movable BOSS_BAR = new Movable("boss_bar", "Boss Bar", "Slim Nyx bars for bosses and events", false, "Hide boss bars");
 	public static final Flag TAB_LIST = new Flag("tab_list", Category.HUD, "Tab List", "The player list in Nyx glass", true);
 	public static final Setting.Toggle TAB_PING = TAB_LIST.toggle("ping", "Ping in milliseconds", true);
 
@@ -352,7 +351,7 @@ public final class Modules {
 		new Keystrokes(), new Cps(), new Fps(), new Ping(), new Tps(), new Coordinates(), COMPASS, new Armor(), new HeldItem(),
 		EFFECTS, new Clock(), new Speed(), new Combat(), new Session(), new Server(), new Address(), new Target(), new Bag(), new Watermark(), SPOTIFY, SCOREBOARD, BOSS_BAR, TAB_LIST,
 		ZOOM, FREELOOK, new Snaplook(), CROSSHAIR, OVERLAYS, LOW_FIRE, HAND, LOW_TOTEM, LOW_SHIELD, LOW_POP, SWING, AURA, GLINT, CLEAR_ARMOR, TOTEM_POP, FULLBRIGHT, TIME,
-		TAGS, DAMAGE, HIT_COLOR, LOW_HEALTH, KILL_FX, TRAILS, OUTLINE, BREAK_FX, PLACE_FX, LIGHT_LEVELS, FOG, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, HIDE_PLAYERS,
+		TAGS, DAMAGE, HIT_COLOR, LOW_HEALTH, KILL_FX, TRAILS, OUTLINE, BREAK_FX, PLACE_FX, LIGHT_LEVELS, FOG, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, LYRICS, HIDE_PLAYERS,
 		new Minimap(), TRAJECTORY, PREVIEWS, MOTION_BLUR, COSMETICS, STREAM_GUARD, NAME_HIDE, SPOOF, ANTI_LEAK, DEBRIS, SATURATION, BLOOM, PUDDLES, MOTES, JUMPS,
 		CHAT, AUTO_GG, QUICK_TEXTS, FRIENDS, HOSTING, RECONNECT, AUTO_RECONNECT, SHOTS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, QUICK, POTATO, FAST_CRYSTALS, FAST_ANCHORS, PIE_FINDER, SMOOTH_F5, new ToggleSneak(),
 		ITEM_LOCK, SORT, BARS, HOTBAR_SCROLL, SHARE, PROFILES, PANIC, new ModuleList());

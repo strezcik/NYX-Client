@@ -48,9 +48,15 @@ public final class Spotify extends HudModule {
 		Player.stop();
 	}
 
+	/** The lyrics may listen to something else. */
+	private static Player.@Nullable Track track() {
+		var t = Player.track();
+		return t != null && t.spotify() ? t : null;
+	}
+
 	@Override
 	public boolean visible() {
-		var t = Player.track();
+		var t = track();
 		return t != null && (t.playing() || !paused.get());
 	}
 
@@ -66,7 +72,7 @@ public final class Spotify extends HudModule {
 
 	@Override
 	public void draw(GuiGraphicsExtractor g, boolean preview) {
-		var t = Player.track();
+		var t = track();
 		box(g, width(), H);
 		float x = 8, right = width() - 8;
 		if (cover.get()) {
@@ -124,6 +130,7 @@ public final class Spotify extends HudModule {
 	}
 
 	public void pressed(int key) {
+		if (track() == null) return;
 		if (key == play.get()) Player.send("playpause");
 		else if (key == next.get()) Player.send("next");
 		else if (key == previous.get()) Player.send("previous");

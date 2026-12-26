@@ -23,7 +23,7 @@ if (plus) {
 	sourceSets.main.resources.srcDir 'src/plus/resources'
 }
 
-// One file for all versions of a family: NyxClient-0.3.0+26.1.jar runs on 26.1, 26.1.1 and 26.1.2.
+// One file for all versions of a family: NyxClient-0.4.0+26.1.jar runs on 26.1, 26.1.1 and 26.1.2.
 if (port) base.archivesName = "${base.archivesName.get()}-${project.version}+${port[2]}"
 
 dependencies {
@@ -124,4 +124,8 @@ def calcCheck = tasks.register('calcCheck', JavaExec) {
 	mainClass = 'dev.nyxclient.CalcCheck'
 }
 tasks.named('test') { failOnNoDiscoveredTests = false }
-tasks.named('check') { dependsOn calcCheck }
+def lrcCheck = tasks.register('lrcCheck', JavaExec) {
+	classpath = sourceSets.test.output + sourceSets.main.output
+	mainClass = 'dev.nyxclient.LrcCheck'
+}
+tasks.named('check') { dependsOn calcCheck, lrcCheck }

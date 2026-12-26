@@ -12,12 +12,14 @@ import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.nyxclient.Nyx;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.module.Setting;
+import dev.nyxclient.ui.text.Text;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.BindGroupLayouts;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.feature.CustomFeatureRenderer;
@@ -47,6 +49,10 @@ public final class WorldFx {
 	/** Sides of blocks with a thin outline that stays equally thin at any distance; the second one also behind walls. */
 	public static final RenderType BLOCKS = type("blocks", "BLOCKS", FLAT), BLOCKS_THROUGH = type("blocks_through", "BLOCKS", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
 
+	/** Words on the sky, out of reach of the fog, and the light around them. */
+	static final RenderType HAZE = type("haze", "HAZE", FREE), HAZE_THROUGH = type("haze_through", "HAZE", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
+	static final RenderType LETTERS = letters("letters", FREE), LETTERS_THROUGH = letters("letters_through", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
+
 	private static final int PUDDLES = 24;
 	/** Four fixed random numbers for each floating particle. */
 	private static final float[] SEEDS = new float[(int) Modules.MOTE_COUNT.max * 4];
@@ -72,12 +78,21 @@ public final class WorldFx {
 	}
 
 	private static RenderType type(String name, String define, DepthStencilState depth) {
+		RenderPipeline pipeline = RenderPipelines.register(base(name, define, depth).build());
+		return RenderType.create("nyx_fx_" + name, RenderSetup.builder(pipeline).createRenderSetup());
+	}
+
+	private static RenderType letters(String name, DepthStencilState depth) {
+		RenderPipeline pipeline = RenderPipelines.register(base(name, "LETTER", depth).withShaderDefine("SPREAD", Text.SPREAD).withShaderDefine("ATLAS", Text.ATLAS).withBindGroupLayout(BindGroupLayouts.SAMPLER0).build());
+		return RenderType.create("nyx_fx_" + name, RenderSetup.builder(pipeline).withTexture("Sampler0", Text.LETTERS).createRenderSetup());
+	}
+
+	private static RenderPipeline.Builder base(String name, String define, DepthStencilState depth) {
 		Identifier shader = Identifier.fromNamespaceAndPath(Nyx.ID, "core/world_fx");
-		RenderPipeline pipeline = RenderPipelines.register(RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
+		return RenderPipeline.builder(RenderPipelines.MATRICES_FOG_SNIPPET)
 			.withLocation(Identifier.fromNamespaceAndPath(Nyx.ID, "pipeline/fx_" + name)).withVertexShader(shader).withFragmentShader(shader).withShaderDefine(define)
 			.withVertexBinding(0, Glass.FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS).withCull(false)
-			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withDepthStencilState(depth).build());
-		return RenderType.create("nyx_fx_" + name, RenderSetup.builder(pipeline).createRenderSetup());
+			.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withDepthStencilState(depth);
 	}
 
 	// ---- each tick ----
@@ -146,6 +161,7 @@ public final class WorldFx {
 	public static void submit(SubmitNodeStorage nodes, Vec3 camera) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || mc.player == null) return;
+		Lyrics.submit(mc, nodes);
 		if (wetCount > 0) add(nodes, PUDDLE, v -> puddles(mc, v, camera));
 		if (!JUMPS.isEmpty()) jumps(nodes, camera);
 		LightLevels.submit(mc, nodes, camera);

@@ -2,6 +2,7 @@ package dev.nyxclient.module;
 
 import dev.nyxclient.ui.Anim;
 import dev.nyxclient.ui.Glass;
+import dev.nyxclient.ui.HudLayer;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 
 /**
@@ -15,8 +16,8 @@ public abstract class HudModule extends Module {
 
 	protected HudModule(String id, String name, String description, float defaultX, float defaultY, boolean enabledByDefault) {
 		super(id, Category.HUD, name, description, enabledByDefault);
-		x = add(new Setting.Slider("x", "X", defaultX, 0f, 1f, 0.0001f, ""));
-		y = add(new Setting.Slider("y", "Y", defaultY, 0f, 1f, 0.0001f, ""));
+		x = add(new Setting.Slider("x", "X", defaultX, Math.min(0f, defaultX), 1f, 0.0001f, ""));
+		y = add(new Setting.Slider("y", "Y", defaultY, Math.min(0f, defaultY), 1f, 0.0001f, ""));
 		x.hidden = y.hidden = true;
 	}
 
@@ -34,6 +35,20 @@ public abstract class HudModule extends Module {
 	/** False hides the element this frame, e.g. Armor with nothing worn. The editor always shows it. */
 	public boolean visible() {
 		return true;
+	}
+
+	/** Whether the HUD editor offers it. */
+	public boolean placeable() {
+		return true;
+	}
+
+	/** Its left edge on a screen this wide, in Nyx units. */
+	public float left(float sw) {
+		return HudLayer.clamp(x.get() * sw, sw - width() * scale.get());
+	}
+
+	public float top(float sh) {
+		return HudLayer.clamp(y.get() * sh, sh - height() * scale.get());
 	}
 
 	/** The usual dark glass box behind an element. */

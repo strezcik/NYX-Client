@@ -25,7 +25,12 @@ public enum Face {
 	DISPLAY_MEDIUM("inter-display-medium", 128),
 	DISPLAY_SEMIBOLD("inter-display-semibold", 128),
 	DISPLAY_BOLD("inter-display-bold", 128),
-	ICON("lucide", 64);
+	ICON("lucide", 64),
+	/** Read from the PC, never shipped: Chinese and Japanese, and Korean. shortcut: thousands of different letters fill the atlas, give it a second page if that ever happens. */
+	CHINESE("msyhbd.ttc", 48),
+	KOREAN("malgunbd.ttf", 48);
+
+	static final Face[] OF_WINDOWS = {CHINESE, KOREAN};
 
 	/** The "small font" servers write with, and the capital each one is drawn from. */
 	private static final String SMALL_CAPS = "ᴀʙᴄᴅᴇꜰғɢʜɪᴊᴋʟᴍɴᴏᴘǫꞯʀꜱᴛᴜᴠᴡʏᴢ", CAPITALS = "ABCDEFFGHIJKLMNOPQQRSTUVWYZ";
@@ -52,15 +57,24 @@ public enum Face {
 	record Glyph(int index, float advance, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, boolean visible) {
 	}
 
+	private java.nio.file.Path ofWindows() {
+		return java.nio.file.Path.of(java.util.Objects.requireNonNullElse(System.getenv("WINDIR"), "C:/Windows"), "Fonts", file);
+	}
+
+	/** False for a font this PC doesn't have. */
+	boolean there() {
+		return ordinal() < CHINESE.ordinal() || info != null || java.nio.file.Files.isReadable(ofWindows());
+	}
+
 	private void load() {
 		if (info != null) return;
-		try (InputStream in = Face.class.getResourceAsStream("/assets/nyxclient/fonts/" + file + ".ttf")) {
+		try (InputStream in = ordinal() < CHINESE.ordinal() ? Face.class.getResourceAsStream("/assets/nyxclient/fonts/" + file + ".ttf") : java.nio.file.Files.newInputStream(ofWindows())) {
 			if (in == null) throw new IOException("missing font " + file);
 			byte[] bytes = in.readAllBytes();
 			// stb keeps reading from this buffer for as long as the face lives, so it is never freed.
 			ByteBuffer data = MemoryUtil.memAlloc(bytes.length).put(bytes).flip();
 			info = STBTTFontinfo.malloc();
-			if (!STBTruetype.stbtt_InitFont(info, data)) throw new IOException("bad font " + file);
+			if (!STBTruetype.stbtt_InitFont(info, data, STBTruetype.stbtt_GetFontOffsetForIndex(data, 0))) throw new IOException("bad font " + file);
 			pxPerUnit = STBTruetype.stbtt_ScaleForMappingEmToPixels(info, emPx);
 			emPerUnit = pxPerUnit / emPx;
 			int[] asc = new int[1], desc = new int[1], gap = new int[1];

@@ -71,6 +71,7 @@ Glass.java | builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0) | builder.wi
 WorldFx.java | .withVertexBinding(0, Glass.FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS) | .withVertexFormat(Glass.FORMAT, VertexFormat.Mode.QUADS)
 * | .withVertexBinding(0, Glass.FORMAT) | .withVertexFormat(Glass.FORMAT, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
 Text.java | .withBindGroupLayout(BindGroupLayouts.SAMPLER0) | .withSampler("Sampler0")
+WorldFx.java | .withBindGroupLayout(BindGroupLayouts.SAMPLER0) | .withSampler("Sampler0")
 Accessories.java | .withBindGroupLayout(BindGroupLayouts.SAMPLER1) | .withSampler("Sampler1")
 WorldSky.java | .withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS).withBindGroupLayout(BindGroupLayouts.SAMPLER0) | .withUniform("Projection", UniformType.UNIFORM_BUFFER).withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).withSampler("Sampler0")
 WorldSky.java | .withVertexBinding(0, DefaultVertexFormat.POSITION) | .withVertexFormat(DefaultVertexFormat.POSITION, VertexFormat.Mode.QUADS)
@@ -154,8 +155,8 @@ FontMixin.java | 	/** Text in the world: holograms and signs. */ | 	/** Glowing 
 
 # The tests.
 * | .getConnection().waitForChunksRender() | .getClientLevel().waitForChunksRender()
-Scenes.java | 	c.takeScreenshot( | 	Shot.take(c, 
 PlusScenes.java | s.c.takeScreenshot( | Shot.take(s.c, 
+Scenes.java | c.takeScreenshot( | Shot.take(c, 
 Scenes.java | 	connection.waitForChunksRender() | 	connection.getClientLevel().waitForChunksRender()
 Scenes.java | net.minecraft.client.Screenshot.grab(mc, false) | net.minecraft.client.Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), said -> {})
 Scenes.java | 				mc.options.exclusiveFullscreen().set(exclusive);\n | 

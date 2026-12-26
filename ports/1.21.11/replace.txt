@@ -88,6 +88,7 @@ Previews.java | ClientTooltipComponentCallback | TooltipComponentCallback
 Previews.java | getMapRenderer().render( | getMapRenderer().extractRenderState(
 Accessories.java | entityTranslucentCullItemTarget | itemEntityTranslucentCull
 Accessories.java | entityCutoutCull | entityCutout
+BlockFx.java | renderer.render(entity, | renderer.extractRenderState(entity,
 BlockFx.java | s.cardinalLighting = level.cardinalLighting(); | s.level = level;
 BlockFx.java | \n		s.lightEngine = level.getLightEngine(); | 
 EntityRendererMixin.java | state.nameTag, state.scoreText, | state.nameTag, state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a ? a.scoreText : null,

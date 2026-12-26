@@ -73,6 +73,9 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("kill", this::kill);
 		scenes.put("mine", this::mine);
 		scenes.put("place", this::place);
+		scenes.put("lyrics", this::lyrics);
+		scenes.put("move", this::move);
+		scenes.put("lookup", this::lookup);
 		scenes.put("host", this::host);
 		try {
 			Class.forName("dev.nyxclient.test.PlusScenes").getDeclaredConstructor(Scenes.class, Map.class).newInstance(this, scenes);
@@ -366,7 +369,7 @@ public final class Scenes implements FabricClientGameTest {
 		client(mc -> {
 			L.set("English");
 			I.guided.set(true);
-			for (Module m : Modules.all()) if (m instanceof dev.nyxclient.module.HudModule) m.setEnabled(List.of("coordinates", "effects").contains(m.id));
+			for (Module m : Modules.all()) if (m instanceof dev.nyxclient.module.HudModule) m.setEnabled(List.of("coordinates", "effects", "scoreboard", "boss_bar").contains(m.id));
 		});
 	}
 
@@ -754,6 +757,238 @@ public final class Scenes implements FabricClientGameTest {
 		});
 	}
 
+	/** Asks lrclib.net for real songs and listens to what plays here; only when named, and it never prints a word of them. */
+	private void lookup() {
+		if (!System.getenv().getOrDefault("NYX_SCENE", "").contains("lookup")) return;
+		String[][] songs = {{"Never Gonna Give You Up", "Rick Astley", "213000", "FOUND"}, {"Rick Astley - Never Gonna Give You Up (Official Video) (4K Remaster)", "Rick Astley", "213000", "FOUND"}, {"Bohemian Rhapsody - Remastered 2011", "Queen", "354000", "FOUND"},
+			{"Idol", "YOASOBI", "213000", "FOUND"}, {"99 Luftballons", "NENA", "233000", "FOUND"}, {"\u015e\u0131mar\u0131k", "Tarkan", "0", "FOUND"}, {"Never Gonna Give You Up", "Rick Astley", "900000", "NONE"}, {"zxqv words nobody sang", "zxqv", "100000", "NONE"}};
+		StringBuilder wrong = new StringBuilder();
+		try {
+			var find = dev.nyxclient.ui.Lyrics.class.getDeclaredMethod("find", String.class, String.class, String.class, long.class);
+			find.setAccessible(true);
+			for (String[] x : songs) {
+				long from = System.nanoTime();
+				Object o = find.invoke(null, "", x[0], x[1], Long.parseLong(x[2]));
+				String state = String.valueOf(field(o.getClass(), "state").get(o));
+				System.out.println("LOOKUP " + state + " " + ((List<?>) field(o.getClass(), "lines").get(o)).size() + " lines, " + (System.nanoTime() - from) / 1_000_000 + " ms: " + x[0]);
+				if (!state.equals(x[3])) wrong.append(x[0]).append(" is ").append(state).append("; ");
+			}
+		} catch (ReflectiveOperationException e) {
+			throw new IllegalStateException(e);
+		}
+		client(mc -> {
+			Modules.LYRICS.from.set("Browsers too");
+			Modules.LYRICS.setEnabled(true);
+		});
+		cmd("time set 18000", "tp @s 0.5 -60 0.5 0 -8");
+		c.waitTicks(260);
+		System.out.println("LOOKUP helper: " + (song() == null ? "nothing plays" : "playing " + song().playing() + ", spotify " + song().spotify() + ", at " + song().elapsed() + " of " + song().length()) + ", " + c.computeOnClient(mc -> dev.nyxclient.ui.Lyrics.state()));
+		client(mc -> Modules.LYRICS.from.set("Music apps"));
+		c.waitTicks(60);
+		System.out.println("LOOKUP music apps only: " + (song() == null ? "nothing" : "spotify " + song().spotify()));
+		client(mc -> Modules.LYRICS.setEnabled(false));
+		check(song() == null, "the helper still runs");
+		check(wrong.isEmpty(), wrong.toString());
+	}
+
+	/** Middle of an element of the HUD in Minecraft's units, and its size there. */
+	private double[] spot(dev.nyxclient.module.HudModule m) {
+		return c.computeOnClient(mc -> {
+			float k = dev.nyxclient.ui.Ui.k(), s = m.scale.get(), w = m.width() * s, h = m.height() * s;
+			return new double[] {(m.left(dev.nyxclient.ui.Ui.width()) + w / 2) * k, (m.top(dev.nyxclient.ui.Ui.height()) + h / 2) * k, w * k, h * k};
+		});
+	}
+
+	/** The scoreboard and the boss bars can be dragged and scrolled like every other element. */
+	private void move() {
+		cmd("gamemode creative @s", "time set noon", "tp @s 0.5 -60 0.5 0 0");
+		c.waitTicks(10);
+		c.getInput().pressKey(InputConstants.KEY_RCONTROL);
+		c.waitForScreen(dev.nyxclient.screen.HudEditor.class);
+		c.waitTicks(10);
+		c.takeScreenshot("move-examples");
+		closeScreen();
+		cmd("scoreboard objectives add t dummy {text:\"SERVER\",bold:true}", "scoreboard objectives setdisplay sidebar t", "bossbar add a \"A Boss\"", "bossbar set a players @s", "bossbar set a value 60", "bossbar add b \"Another Boss\"", "bossbar set b players @s", "bossbar set b value 30");
+		for (int i = 0; i < 6; i++) cmd("scoreboard players set r" + i + " t " + (9 - i), "scoreboard players display name r" + i + " t \"A row number " + i + "\"");
+		c.waitTicks(20);
+		c.takeScreenshot("move-before");
+		c.getInput().pressKey(InputConstants.KEY_RCONTROL);
+		c.waitForScreen(dev.nyxclient.screen.HudEditor.class);
+		c.waitTicks(10);
+		double gui = c.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
+		for (var m : List.of(Modules.SCOREBOARD, Modules.BOSS_BAR)) {
+			double[] from = spot(m);
+			double x = from[0] + (m == Modules.SCOREBOARD ? -330 : 90), y = from[1] + (m == Modules.SCOREBOARD ? -60 : 190);
+			c.getInput().setCursorPos(from[0] * gui, from[1] * gui);
+			c.waitTicks(2);
+			c.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			c.waitTicks(2);
+			c.getInput().setCursorPos(x * gui, y * gui);
+			c.waitTicks(2);
+			c.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+			c.waitTicks(2);
+			double[] to = spot(m);
+			check(Math.abs(to[0] - x) < 8 && Math.abs(to[1] - y) < 8 && Math.abs(to[2] - from[2]) < 1, m.id + " is at " + java.util.Arrays.toString(to) + ", wanted " + x + " " + y);
+			for (int i = 0; i < 8; i++) c.getInput().scroll(m == Modules.SCOREBOARD ? 1 : -1);
+			c.waitTicks(3);
+			check(Math.abs(spot(m)[2] / from[2] - (m == Modules.SCOREBOARD ? 1.4 : 0.6)) < 0.02, m.id + " kept its size: " + spot(m)[2] / from[2]);
+		}
+		c.waitTicks(10);
+		c.takeScreenshot("move-editor");
+		closeScreen();
+		c.waitTicks(5);
+		c.takeScreenshot("move-after");
+		String code = c.computeOnClient(mc -> dev.nyxclient.module.Codes.make(Modules.SCOREBOARD));
+		client(mc -> {
+			for (var m : List.of(Modules.SCOREBOARD, Modules.BOSS_BAR)) {
+				for (var set : m.settings) if (set instanceof dev.nyxclient.module.Setting.Action a) a.run.run();
+				check(!m.moved() && m.scale.get() == 1, m.id + " doesn't go back");
+				m.scale.set(1.5f);
+			}
+		});
+		c.waitTicks(5);
+		c.takeScreenshot("move-usual-large");
+		client(mc -> {
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(code));
+			check(Modules.SCOREBOARD.moved() && Math.abs(Modules.SCOREBOARD.scale.get() - 1.4) < 0.01, "a code brings the place along");
+			for (var m : List.of(Modules.SCOREBOARD, Modules.BOSS_BAR)) {
+				for (var set : m.settings) if (set instanceof dev.nyxclient.module.Setting.Action a) a.run.run();
+			}
+		});
+		c.waitTicks(5);
+		c.takeScreenshot("move-back");
+		cmd("bossbar remove a", "bossbar remove b", "scoreboard objectives remove t");
+	}
+
+	private static java.lang.reflect.Field field(Class<?> of, String name) throws ReflectiveOperationException {
+		var f = of.getDeclaredField(name);
+		f.setAccessible(true);
+		return f;
+	}
+
+	/** Plays a made up song without a sound: the words are the test's own. */
+	private void sing(String title, String artist, long at, boolean playing, String lrc) {
+		client(mc -> {
+			try {
+				var P = dev.nyxclient.ui.Player.class;
+				var L = dev.nyxclient.ui.Lyrics.class;
+				// No helper meanwhile, or somebody's real music would come in.
+				dev.nyxclient.ui.Player.stop();
+				field(P, "retry").setLong(null, Long.MAX_VALUE);
+				var helper = (Process) field(P, "helper").get(null);
+				if (helper != null) helper.destroy();
+				field(P, "helper").set(null, null);
+				field(P, "track").set(null, new dev.nyxclient.ui.Player.Track(title, artist, at, 200_000, playing, false, null, System.nanoTime()));
+				if (lrc == null) return;
+				Class<?> song = Class.forName("dev.nyxclient.ui.Lyrics$Song"), state = Class.forName("dev.nyxclient.ui.Lyrics$State");
+				var make = song.getDeclaredConstructors()[0];
+				make.setAccessible(true);
+				var lines = dev.nyxclient.ui.Lrc.parse(lrc);
+				dev.nyxclient.ui.text.Letters.prepare(lrc);
+				Object made = make.newInstance(title + "\n" + artist, title, artist, lines, state.getEnumConstants()[lines.isEmpty() ? 1 : 0]);
+				field(L, "wanted").set(null, title + "\n" + artist);
+				field(L, "song").set(null, made);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+	}
+
+	private void lyrics() {
+		String lrc = "[00:10.00]Small lights are walking over the hill tonight\n[00:14.00]and every window knows my name\n[00:18.00]\n[00:22.00]\u591c\u7a7a\u306b\u624b\u7d19\u3092\u66f8\u304f \ubc24\ud558\ub298\uc5d0 \ud3b8\uc9c0\ub97c\n[00:26.00]Tek ba\u015f\u0131ma y\u00fcr\u00fcd\u00fcm \u015fehre\n[01:00.00]End";
+		cmd("gamemode creative @s", "weather clear", "time set 18000", "tp @s 0.5 -60 0.5 0 -8", "fill -14 -60 24 -4 -48 26 oak_log");
+		c.waitTicks(20);
+		var L = Modules.LYRICS;
+		var before = c.takeScreenshot("lyrics-off");
+		client(mc -> L.setEnabled(true));
+		sing("A Letter to the Sky", "Nyx Test", 0, true, lrc);
+		c.waitTicks(30);
+		c.takeScreenshot("lyrics-title");
+		sing("A Letter to the Sky", "Nyx Test", 9_800, true, null);
+		c.waitTicks(28);
+		c.takeScreenshot("lyrics-writing");
+		sing("A Letter to the Sky", "Nyx Test", 13_000, true, null);
+		c.waitTicks(10);
+		var full = c.takeScreenshot("lyrics-line");
+		check(changed(before, full) > 0.03, "nothing on the sky: " + changed(before, full));
+		sing("A Letter to the Sky", "Nyx Test", 13_950, true, null);
+		c.waitTicks(7);
+		c.takeScreenshot("lyrics-change");
+		sing("A Letter to the Sky", "Nyx Test", 19_800, true, null);
+		c.waitTicks(20);
+		var pause = c.takeScreenshot("lyrics-gap");
+		check(changed(before, pause) < 0.02, "something is left in the pause: " + changed(before, pause));
+		sing("A Letter to the Sky", "Nyx Test", 25_000, true, null);
+		c.waitTicks(10);
+		c.takeScreenshot("lyrics-asia");
+		cmd("time set 6000");
+		client(mc -> L.next.set(true));
+		sing("A Letter to the Sky", "Nyx Test", 12_800, true, null);
+		c.waitTicks(10);
+		c.takeScreenshot("lyrics-day-next");
+		for (String style : new String[] {"Light up", "Fade in"}) {
+			client(mc -> {
+				L.next.set(false);
+				L.style.set(style);
+			});
+			sing("A Letter to the Sky", "Nyx Test", 9_900, true, null);
+			c.waitTicks(style.equals("Fade in") ? 7 : 26);
+			c.takeScreenshot("lyrics-" + style.toLowerCase().replace(' ', '-'));
+		}
+		cmd("time set 18000");
+		client(mc -> {
+			L.style.set("Write");
+			L.through.set(true);
+			L.size.set(1.6f);
+			L.weight.set("Bold");
+		});
+		sing("A Letter to the Sky", "Nyx Test", 13_000, true, null);
+		c.waitTicks(10);
+		c.takeScreenshot("lyrics-through-big");
+		// Looking away: the words come after you.
+		cmd("tp @s 0.5 -60 0.5 120 -8");
+		sing("A Letter to the Sky", "Nyx Test", 27_500, true, null);
+		c.waitTicks(50);
+		var turned = c.takeScreenshot("lyrics-turned");
+		sing("A Letter to the Sky", "Nyx Test", 30_000, false, null);
+		c.waitTicks(25);
+		var paused = c.takeScreenshot("lyrics-paused");
+		check(changed(turned, paused) > 0.03, "still there while paused");
+		sing("No Words", "Nyx Test", 3_000, true, "");
+		c.waitTicks(30);
+		c.takeScreenshot("lyrics-none");
+		check(c.computeOnClient(mc -> dev.nyxclient.ui.Lyrics.state()).equals("No lyrics"), "state");
+		client(mc -> {
+			L.through.set(false);
+			L.size.set(1f);
+			L.weight.set("Medium");
+			L.setEnabled(false);
+			try {
+				field(dev.nyxclient.ui.Player.class, "retry").setLong(null, 0);
+			} catch (ReflectiveOperationException e) {
+				throw new IllegalStateException(e);
+			}
+		});
+		check(song() == null, "the helper still runs");
+		cmd("fill -14 -60 24 -4 -48 26 air", "time set noon");
+	}
+
+	/** How much of the middle of two pictures is different, 0 to 1. */
+	private static double changed(java.nio.file.Path a, java.nio.file.Path b) {
+		try {
+			var x = javax.imageio.ImageIO.read(a.toFile());
+			var y = javax.imageio.ImageIO.read(b.toFile());
+			int w = x.getWidth() / 3, h = x.getHeight() / 3, n = 0;
+			for (int i = w; i < 2 * w; i++) for (int j = h; j < 2 * h; j++) {
+				int p = x.getRGB(i, j), q = y.getRGB(i, j);
+				if (Math.abs((p >> 8 & 255) - (q >> 8 & 255)) + Math.abs((p & 255) - (q & 255)) > 24) n++;
+			}
+			return (double) n / (w * h);
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
 	private void place() {
 		cmd("gamemode creative @s", "tp @s 0.5 -60 0.5 0 45", "item replace entity @s weapon.mainhand with diamond_block 64");
 		client(mc -> mc.player.getInventory().setSelectedSlot(0));
@@ -776,6 +1011,31 @@ public final class Scenes implements FabricClientGameTest {
 				Modules.PLACE_TIME.set(0.18f);
 			});
 		});
+		// Blocks that Minecraft draws apart from the chunk move too: something is on the screen before the chunk has them.
+		with(Modules.PLACE_FX, () -> {
+			client(mc -> {
+				Modules.PLACE_TIME.set(1f);
+				Modules.PLACE_STYLE.set("Grow");
+			});
+			for (String item : new String[] {"chest", "ender_chest", "shulker_box", "white_bed", "white_banner", "player_head", "decorated_pot", "enchanting_table"}) {
+				cmd("fill -3 -60 1 3 -58 4 air", "item replace entity @s weapon.mainhand with " + item);
+				c.waitTicks(15);
+				var before = c.takeScreenshot("placed-" + item + "-0");
+				c.getInput().holdKeyFor(o -> o.keyUse, 1);
+				c.waitTicks(1);
+				var during = c.takeScreenshot("placed-" + item + "-1");
+				client(mc -> {
+					if (mc.gui.screen() != null) mc.gui.setScreen(null);
+				});
+				c.waitTicks(25);
+				var after = c.takeScreenshot("placed-" + item + "-2");
+				System.out.println("PLACED " + item + " " + changed(before, during) + " " + changed(during, after));
+				check(changed(before, during) > 0.015, item + " can't be seen while it moves");
+				check(changed(during, after) > 0.02, item + " doesn't move");
+			}
+			client(mc -> Modules.PLACE_TIME.set(0.18f));
+		});
+		cmd("item replace entity @s weapon.mainhand with diamond_block 64");
 		// Even when the chunk is drawn again meanwhile, the real block only shows up at the end.
 		with(Modules.PLACE_FX, () -> {
 			var spot = new net.minecraft.core.BlockPos(0, -60, 1);

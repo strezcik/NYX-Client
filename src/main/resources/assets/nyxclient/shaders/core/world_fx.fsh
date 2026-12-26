@@ -9,6 +9,9 @@ layout(location = 2) flat in vec2 data;
 layout(location = 3) flat in float extra;
 layout(location = 4) in vec3 view;
 layout(location = 0) out vec4 fragColor;
+#ifdef LETTER
+uniform sampler2D Sampler0;
+#endif
 
 float hash(vec2 p) {
     p = fract(p * vec2(0.1031, 0.1030));
@@ -99,6 +102,20 @@ void main() {
     vec2 pixel = max(fwidth(uv), vec2(0.0001)), edge = min(uv, data - uv) / pixel;
     color.a *= mix(0.4, 1.6, 1.0 - smoothstep(0.7, 1.7, min(edge.x, edge.y)));
 #endif
+#ifdef HAZE
+    float far = 1.0 - min(1.0, length(uv));
+    color.a *= far * far * (3.0 - 2.0 * far);
+#endif
+#ifdef LETTER
+    // data: how blurred, how much light around it. The distance to the edge is in texels.
+    vec2 dx = dFdx(uv) * ATLAS, dy = dFdy(uv) * ATLAS;
+    float edge = (texture(Sampler0, uv).r - 128.0 / 255.0) * 255.0 / (128.0 / SPREAD), pixel = max(sqrt(0.5 * (dot(dx, dx) + dot(dy, dy))), 0.0001);
+    float halo = clamp((edge + SPREAD) / SPREAD, 0.0, 1.0);
+    color.a *= max(clamp(edge / (2.0 * max(data.x * SPREAD * 0.9, 0.5 * pixel)) + 0.5, 0.0, 1.0), data.y * 0.45 * halo * halo);
+    if (color.a < 0.004) discard;
+#endif
+#if !defined(HAZE) && !defined(LETTER)
     color.a *= 1.0 - total_fog_value(fog_spherical_distance(view), fog_cylindrical_distance(view), FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd);
+#endif
     fragColor = color * ColorModulator;
 }

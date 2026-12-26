@@ -33,6 +33,10 @@ public final class Text {
 		.withBindGroupLayout(BindGroupLayouts.SAMPLER0)
 		.build());
 
+	/** What a shader that draws letters somewhere else needs. */
+	public static final Identifier LETTERS = Atlas.ID;
+	public static final float SPREAD = Face.SPREAD, ATLAS = Atlas.SIZE;
+
 	private static final String ELLIPSIS = "…";
 
 	private Text() {
@@ -50,6 +54,7 @@ public final class Text {
 	/** Bakes the printable ASCII range of every face up front, so menus don't hitch on first open. */
 	public static void warmUp() {
 		for (Face face : Face.values()) {
+			if (face == Face.CHINESE) break;
 			for (int c = 32; c < 127; c++) face.glyph(c);
 		}
 	}

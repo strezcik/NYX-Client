@@ -24,7 +24,7 @@ public final class Codes {
 	 * Never leaves this computer and never comes in with a code: names, servers and hidden coordinates are private,
 	 * and nobody else gets to choose what you say in chat.
 	 */
-	private static final Set<String> PRIVATE = Set.of("share_config", "profiles", "panic", "quick_texts", "friends", "coordinate_spoofer", "auto_gg.text", "name_hide.as", "better_chat.words", "builder.file", "interface.language", "interface.guided", "interface.minecraft_language");
+	private static final Set<String> PRIVATE = Set.of("share_config", "profiles", "panic", "quick_texts", "friends", "coordinate_spoofer", "auto_gg.text", "name_hide.as", "sky_lyrics.from", "better_chat.words", "builder.file", "interface.language", "interface.guided", "interface.minecraft_language");
 	private static final Pattern CODE = Pattern.compile("NYX1-([A-Za-z0-9_-]+)");
 	private static final int LONGEST = 1 << 20;
 	/** How every module is before anything was changed. */

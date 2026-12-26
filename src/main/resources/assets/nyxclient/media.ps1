@@ -1,4 +1,5 @@
-param([int]$game)
+param([int]$game, [string]$from = 'spotify')
+$music = 'Spotify|Apple.?Music|AppleInc|iTunes|TIDAL|Deezer|YouTube.?Music|Amazon.?Music|Qobuz|SoundCloud|ZuneMusic|foobar|MusicBee|AIMP|Winamp'
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -23,10 +24,14 @@ $tries = 0
 while ($true) {
     if (-not (Get-Process -Id $game -ErrorAction SilentlyContinue)) { exit }
     try {
-        $session = $manager.GetSessions() | Where-Object { $_.SourceAppUserModelId -match 'Spotify' } | Select-Object -First 1
+        $sessions = @($manager.GetSessions() | Where-Object { $from -eq 'all' -or $_.SourceAppUserModelId -match $(if ($from -eq 'apps') { $music } else { 'Spotify' }) } | Sort-Object { $_.SourceAppUserModelId -notmatch 'Spotify' })
+        # What plays wins, Spotify first.
+        $session = $sessions | Where-Object { $_.GetPlaybackInfo().PlaybackStatus.ToString() -eq 'Playing' } | Select-Object -First 1
+        if (-not $session) { $session = $sessions | Select-Object -First 1 }
         if ($commands.IsCompleted) {
             if ($null -eq $commands.Result) { exit }
-            if ($session) {
+            if ($commands.Result -like 'from *') { $from = $commands.Result.Substring(5) }
+            elseif ($session) {
                 switch ($commands.Result) {
                     'next' { [void](Wait ($session.TrySkipNextAsync()) ([bool])) }
                     'previous' { [void](Wait ($session.TrySkipPreviousAsync()) ([bool])) }
@@ -47,7 +52,7 @@ while ($true) {
             if ($playing -and $time.LastUpdatedTime.Year -gt 2000) { $position += [DateTimeOffset]::Now - $time.LastUpdatedTime }
             $now = "$($media.Title)|$($media.Artist)"
             if ($now -ne $song) { $song = $now; $tries = 0 }
-            $out = [ordered]@{ title = "$($media.Title)"; artist = "$($media.Artist)"; position = [long]$position.TotalMilliseconds; length = [long]$time.EndTime.TotalMilliseconds; playing = $playing }
+            $out = [ordered]@{ title = "$($media.Title)"; artist = "$($media.Artist)"; position = [long]$position.TotalMilliseconds; length = [long]$time.EndTime.TotalMilliseconds; playing = $playing; spotify = $session.SourceAppUserModelId -match 'Spotify' }
             if ($covered -ne $song -and $tries -lt 6 -and $media.Thumbnail) {
                 $tries++
                 try {

@@ -25,10 +25,12 @@ abstract class ScoreboardMixin {
 	private boolean nyx$textWas;
 	@Unique
 	private int nyx$top;
+	@Unique
+	private boolean nyx$placed;
 
 	@Inject(method = "displayScoreboardSidebar", at = @At("HEAD"), cancellable = true)
 	private void nyx$begin(GuiGraphicsExtractor g, Objective objective, CallbackInfo ci) {
-		if (Modules.SCOREBOARD.enabled() && Modules.SCOREBOARD_HIDE.get()) {
+		if (Modules.SCOREBOARD.gone()) {
 			ci.cancel();
 			return;
 		}
@@ -39,6 +41,8 @@ abstract class ScoreboardMixin {
 	@Inject(method = "displayScoreboardSidebar", at = @At("RETURN"))
 	private void nyx$end(GuiGraphicsExtractor g, Objective objective, CallbackInfo ci) {
 		VanillaStyle.active = nyx$textWas;
+		if (nyx$placed) g.pose().popMatrix();
+		nyx$placed = false;
 	}
 
 	/** Vanilla fills the title strip, then the rows: the first call only remembers the top, the second draws the whole panel. */
@@ -51,11 +55,17 @@ abstract class ScoreboardMixin {
 		boolean title = y1 - y0 == 9;
 		if (title && nyx$top == 0) {
 			nyx$top = y0;
+			// Its height is only known with the rows; the one from the frame before will do.
+			if (!nyx$placed) Modules.SCOREBOARD.begin(g, x0 - 3, y0 - 3, x1 - x0 + 4, Modules.SCOREBOARD.high());
+			nyx$placed = true;
 			return;
 		}
 		float x = x0 - 3, y = nyx$top - 3, w = x1 - x0 + 4, h = y1 - nyx$top + 6;
-		Glass.fill(g, x, y, w, h, 6, Anim.alpha(0.62f) << 24 | 0x0B0B0E);
-		Glass.stroke(g, x, y, w, h, 6, Anim.white(0.1f));
+		Modules.SCOREBOARD.high(h);
+		if (Modules.SCOREBOARD.background.get()) {
+			Glass.fill(g, x, y, w, h, 6, Anim.alpha(0.62f) << 24 | 0x0B0B0E);
+			Glass.stroke(g, x, y, w, h, 6, Anim.white(0.1f));
+		}
 		Glass.fill(g, x + 6, y0 + 0.5f, w - 12, 0.5f, 0, Anim.white(0.14f));
 		nyx$top = 0;
 	}
