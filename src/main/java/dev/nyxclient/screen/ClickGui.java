@@ -291,7 +291,10 @@ public final class ClickGui extends Screen {
 		long on = list.stream().filter(m -> m.enabled() && m.canToggle()).count();
 		Ui.text(g, Type.small(list.size() + (list.size() == 1 ? " module" : " modules") + " · " + on + " on"), cx + PAD, wy + 30, Anim.white(headA * 0.55f));
 		searchBox(g, cx + cw - PAD - 150, wy + 15, 150, 22, headA);
-		if (category == Category.HUD && query.isEmpty() && headA > 0.01f) editButton(g, cx + cw - PAD - 150 - 8, wy + 15, headA, mx, my);
+		if (headA > 0.01f) {
+			float bx = headButton(g, "Share", null, cx + cw - PAD - 150 - 8, wy + 15, headA, mx, my, () -> openPanel(Modules.SHARE));
+			if (category == Category.HUD && query.isEmpty()) headButton(g, "Edit layout", Type.icon(ICON_MOVE), bx - 8, wy + 15, headA, mx, my, () -> minecraft.gui.setScreen(new HudEditor(new ClickGui(this.parent))));
+		}
 		Glass.fill(g, cx + PAD, wy + HEADER - 0.5f, cw - PAD * 2, 0.5f, 0, Anim.white(t * 0.07f));
 
 		float top = wy + HEADER, bottom = wy + wh - 1;
@@ -312,16 +315,17 @@ public final class ClickGui extends Screen {
 		if (shown != null && pt > 0.001f) panelHeader(g, shown, t * pt, cx + 24 * (1f - pt), cw, mx, my);
 	}
 
-	/** Opens the HUD editor; right-aligned at rx. */
-	private void editButton(GuiGraphicsExtractor g, float rx, float y, float a, float mx, float my) {
-		Component c = Type.small("Edit layout");
-		float w = Ui.textWidth(c) + 32, x = rx - w, h = 22;
-		float hv = anim("edit", Ui.inside(mx, my, x, y, w, h) ? 1f : 0f, 16f);
+	/** A small button in the header, right-aligned at rx; gives back where it starts. */
+	private float headButton(GuiGraphicsExtractor g, String label, @Nullable Component icon, float rx, float y, float a, float mx, float my, Runnable run) {
+		Component c = Type.small(label);
+		float left = icon == null ? 11 : 22, w = Ui.textWidth(c) + left + 11, x = rx - w, h = 22;
+		float hv = anim("head:" + label, Ui.inside(mx, my, x, y, w, h) ? 1f : 0f, 16f);
 		Glass.fill(g, x, y, w, h, 7, Anim.white(a * (0.06f + 0.08f * hv)));
 		Glass.stroke(g, x, y, w, h, 7, Anim.white(a * (0.12f + 0.2f * hv)));
-		Ui.text(g, Type.icon(ICON_MOVE), x + 9, y + 7, Anim.white(a * (0.6f + 0.4f * hv)));
-		Ui.text(g, c, x + 22, y + 7.5f, Anim.white(a * (0.75f + 0.25f * hv)));
-		hit(x, y, w, h, () -> minecraft.gui.setScreen(new HudEditor(new ClickGui(this.parent))));
+		if (icon != null) Ui.text(g, icon, x + 9, y + 6.25f, Anim.white(a * (0.6f + 0.4f * hv)));
+		Ui.text(g, c, x + left, y + 6.25f, Anim.white(a * (0.75f + 0.25f * hv)));
+		hit(x, y, w, h, run);
+		return x;
 	}
 
 	private void searchBox(GuiGraphicsExtractor g, float x, float y, float w, float h, float a) {
@@ -332,16 +336,16 @@ public final class ClickGui extends Screen {
 		if (ready > 0.01f) Glass.glow(g, x, y, w, h, 7, 10, Anim.white(a * 0.07f * ready));
 		Glass.fill(g, x, y, w, h, 7, Anim.white(a * (0.05f + 0.03f * focus + 0.04f * ready)));
 		Glass.stroke(g, x, y, w, h, 7, Anim.white(a * (0.10f + 0.10f * focus + 0.45f * ready)));
-		Ui.text(g, Type.icon(ICON_SEARCH), x + 8, y + 7, Anim.white(a * (0.5f + 0.4f * ready)));
+		Ui.text(g, Type.icon(ICON_SEARCH), x + 8, y + 6.25f, Anim.white(a * (0.5f + 0.4f * ready)));
 		hit(x, y, w, h, () -> searchFocused = true);
 		if (query.isEmpty()) {
-			Ui.text(g, Type.small("Type to search"), x + 22 + 3 * ready, y + 7.5f, Anim.white(a * (0.35f - 0.12f * ready)));
+			Ui.text(g, Type.small("Type to search"), x + 22 + 3 * ready, y + 6.25f, Anim.white(a * (0.35f - 0.12f * ready)));
 			if (searchFocused && (System.currentTimeMillis() / 530) % 2 == 0) {
 				Glass.fill(g, x + 22, y + 6, 0.75f, 10, 0, Anim.white(a * 0.8f * ready));
 			}
 		} else {
 			Component q = Type.SMALL.raw(query);
-			Ui.textClipped(g, q, x + 22, y + 7.5f, w - 30, Anim.white(a * 0.95f));
+			Ui.textClipped(g, q, x + 22, y + 6.25f, w - 30, Anim.white(a * 0.95f));
 			if ((System.currentTimeMillis() / 530) % 2 == 0) {
 				Glass.fill(g, x + 23 + Math.min(Ui.textWidth(q), w - 31), y + 6, 0.75f, 10, 0, Anim.white(a * 0.8f));
 			}
@@ -523,7 +527,7 @@ public final class ClickGui extends Screen {
 					float bw = anim(act, Ui.textWidth(c) + 24, 20f), bx = x + w - 8 - bw, hv = anim(act.id + ":button", live && Ui.inside(mx, my, x, ry, w, 30) ? 1 : 0, 16f);
 					Glass.fill(g, bx, ry + 5, bw, 20, 10, Anim.white(ra * (0.07f + 0.09f * hv)));
 					Glass.stroke(g, bx, ry + 5, bw, 20, 10, Anim.white(ra * (0.14f + 0.2f * hv)));
-					Ui.text(g, c, bx + bw / 2 - Ui.textWidth(c) / 2, ry + 11.5f, Anim.white(ra * (0.8f + 0.2f * hv)));
+					Ui.text(g, c, bx + bw / 2 - Ui.textWidth(c) / 2, ry + 10.25f, Anim.white(ra * (0.8f + 0.2f * hv)));
 					if (live) hit(x, ry, w, 30, act.run);
 					y += 36;
 				}
@@ -705,7 +709,7 @@ public final class ClickGui extends Screen {
 		float w = Ui.textWidth(c) + 16;
 		float pulse = listening ? 0.6f + 0.4f * (float) Math.sin(System.currentTimeMillis() / 160.0) : 1f;
 		Glass.fill(g, rx - w, y, w, 16, 6, Anim.white(a * (listening ? 0.14f : 0.07f)));
-		Ui.text(g, c, rx - w + 8, y + 4.5f, Anim.white(a * 0.85f * pulse));
+		Ui.text(g, c, rx - w + 8, y + 3.25f, Anim.white(a * 0.85f * pulse));
 	}
 
 	static String keyName(int key) {
@@ -733,7 +737,7 @@ public final class ClickGui extends Screen {
 			float bw = Ui.textWidth(c) + 20, bx = x + w - bw, hv = anim("code", live && Ui.inside(mx, my, bx, hy + 1, bw, 20) ? 1f : 0f, 16f);
 			Glass.fill(g, bx, hy + 1, bw, 20, 10, Anim.white(a * (0.05f + 0.08f * hv)));
 			Glass.stroke(g, bx, hy + 1, bw, 20, 10, Anim.white(a * (0.1f + 0.2f * hv)));
-			Ui.text(g, c, bx + 10, hy + 7.5f, Anim.white(a * (0.6f + 0.4f * hv)));
+			Ui.text(g, c, bx + 10, hy + 6.25f, Anim.white(a * (0.6f + 0.4f * hv)));
 			if (live) hit(bx, hy + 1, bw, 20, () -> {
 				minecraft.keyboardHandler.setClipboard(Codes.make(m));
 				codeAt = System.currentTimeMillis();

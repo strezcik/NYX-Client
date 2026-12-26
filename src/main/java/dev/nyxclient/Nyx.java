@@ -48,7 +48,10 @@ public final class Nyx implements ClientModInitializer {
 		Stats.load();
 		dev.nyxclient.host.WorldHost.init();
 		ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> Text.warmUp());
+		ClientLifecycleEvents.CLIENT_STARTED.register(mc -> {
+			Text.warmUp();
+			Config.started();
+		});
 		ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> {
 			Config.saveNow();
 			Stats.saveNow();

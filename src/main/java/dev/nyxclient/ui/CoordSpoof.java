@@ -25,7 +25,7 @@ public final class CoordSpoof {
 	private static final Pattern CHUNK = Pattern.compile("Chunk: (-?\\d+) (-?\\d+) (-?\\d+) \\[\\d+ \\d+ in r\\.-?\\d+\\.-?\\d+\\.mca]");
 	private static final Pattern SECTION = Pattern.compile("Section-relative: (\\d+) (\\d+) (\\d+)");
 	/** A position counts as yours this close to anywhere you have been. */
-	private static final int NEAR = 2000;
+	private static final int NEAR = 500;
 
 	private record Place(double x, double z, int shiftX, int shiftZ) {
 		boolean nearX(double v) {
@@ -67,7 +67,7 @@ public final class CoordSpoof {
 		int sx = shiftX(), sz = shiftZ();
 		if (last != null && last.shiftX == sx && Math.abs(last.x - mc.player.getX()) < NEAR / 2.0 && Math.abs(last.z - mc.player.getZ()) < NEAR / 2.0) return;
 		BEEN.addLast(new Place(mc.player.getX(), mc.player.getZ(), sx, sz));
-		if (BEEN.size() > 64) BEEN.removeFirst();
+		if (BEEN.size() > 128) BEEN.removeFirst();
 		List<Place> newest = new ArrayList<>(BEEN);
 		java.util.Collections.reverse(newest);
 		places = newest;
@@ -190,7 +190,10 @@ public final class CoordSpoof {
 							break;
 						}
 					}
-					if (p != null) {
+					// "3x3x1" is a size, and three tiny numbers can be anything: only when you stand right there.
+					boolean size = s.substring(a[1], b[0]).strip().equalsIgnoreCase("x") && s.substring(b[1], c[0]).strip().equalsIgnoreCase("x");
+					boolean tiny = label(s, a[0]) != 'x' && Math.max(Math.abs(x), Math.max(Math.abs(y), Math.abs(z))) <= 32;
+					if (p != null && (!size && !tiny || here(x, y, z))) {
 						at.add(a);
 						with.add(moved(s, a, p.shiftX));
 						at.add(c);
@@ -212,10 +215,17 @@ public final class CoordSpoof {
 		}
 	}
 
+	private static boolean here(double x, double y, double z) {
+		var player = Minecraft.getInstance().player;
+		return player != null && Math.abs(x - player.getX()) < 3 && Math.abs(y - player.getY()) < 3 && Math.abs(z - player.getZ()) < 3;
+	}
+
 	private static char label(String s, int from) {
 		int i = from - 1;
 		while (i >= 0 && " :=»>".indexOf(s.charAt(i)) >= 0) i--;
 		if (i < 0 || i == from - 1 || i > 0 && Character.isLetter(s.charAt(i - 1))) return 0;
+		// "3 x 3" and "Diamond x 5" are amounts.
+		if (s.charAt(i) == 'x' && s.substring(i + 1, from).isBlank() && !s.substring(0, i).isBlank()) return 0;
 		return Character.toLowerCase(s.charAt(i));
 	}
 

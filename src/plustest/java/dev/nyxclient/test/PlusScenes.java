@@ -1,5 +1,7 @@
 package dev.nyxclient.test;
 
+import dev.nyxclient.plus.Plus;
+import dev.nyxclient.plus.Sus;
 import dev.nyxclient.module.Module;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.module.Setting;
@@ -24,6 +26,8 @@ public final class PlusScenes {
 		scenes.put("p-items", scene(this::items));
 		scenes.put("p-blasts", scene(this::blasts));
 		scenes.put("p-see", scene(this::see));
+		scenes.put("p-sus", scene(this::sus));
+		scenes.put("p-wild", scene(this::wild));
 		scenes.put("p-dig", scene(this::dig));
 		scenes.put("p-build", scene(this::build));
 		scenes.put("p-life", scene(this::life));
@@ -847,6 +851,127 @@ public final class PlusScenes {
 		s.c.takeScreenshot("plus-" + name);
 	}
 
+	private void sus() {
+		reset();
+		var sus = Plus.SUS;
+		String[] built = {"fill 16 -60 32 23 -60 37 redstone_wire", "setblock -24 -60 40 purple_shulker_box", "fill 4 -60 52 7 -60 52 deepslate[axis=x]", "fill 32 -61 64 39 -61 71 farmland[moisture=7]", "fill 32 -60 64 39 -60 71 wheat",
+			"fill -46 -60 50 -33 -60 50 torch", "fill -48 -61 0 -41 -61 7 farmland[moisture=7]", "fill -48 -60 0 -41 -60 7 wheat", "setblock -44 -60 12 bell", "fill 40 -60 8 42 -58 10 stone_bricks", "fill -14 -60 24 -8 -60 24 stone_bricks"};
+		s.cmd("time set noon", "gamemode creative @s", "tp @s 0.5 -60 0.5 0 5");
+		s.cmd(built);
+		// Kelp that grew longer than the world makes it.
+		s.cmd("fill -13 -60 66 -5 -46 70 glass", "fill -12 -60 67 -6 -46 69 water", "fill -11 -60 68 -6 -49 68 kelp_plant", "fill -11 -48 68 -6 -48 68 kelp");
+		for (int i = 0; i < 4; i++) s.cmd("summon armor_stand " + (20 + i * 2) + " -60 56");
+		set(sus, "tell", true);
+		with("sus_chunks", () -> {
+			s.c.waitTicks(60);
+			for (int x = -14; x <= -8; x++) {
+				s.cmd("setblock " + x + " -60 24 air");
+				s.c.waitTicks(2);
+			}
+			s.cmd("fill 40 -60 8 42 -58 10 air");
+			s.c.waitTicks(40);
+			expect(1, 2, Sus.Sign.REDSTONE);
+			expect(-2, 2, Sus.Sign.STORAGE);
+			expect(0, 3, Sus.Sign.PLACED);
+			expect(2, 4, Sus.Sign.FARMS);
+			expect(-3, 3, Sus.Sign.LIGHTS);
+			expect(-1, 4, Sus.Sign.GROWN);
+			expect(1, 3, Sus.Sign.THINGS);
+			expect(-1, 1, Sus.Sign.PLAYERS);
+			// A village field, an explosion, and nothing at all.
+			expect(-3, 0);
+			expect(2, 0);
+			expect(0, 0);
+			s.cmd("setblock 0 -45 0 stone", "tp @s 0.5 -44 0.5 0 25");
+			shot("sus-above", 25);
+			set(sus, "color", "Red");
+			s.cmd("tp @s 0.5 -44 0.5 0 60", "fill -20 -44 6 20 -30 6 stone");
+			s.cmd("tp @s 0.5 -44 0.5 0 15");
+			shot("sus-through", 25);
+			set(sus, "walls", false);
+			shot("sus-wall", 10);
+			set(sus, "walls", true);
+			set(sus, "color", "White");
+			s.cmd("fill -20 -44 6 20 -30 6 air", "tp @s -7.5 -57 14.5 0 15");
+			shot("sus-near", 25);
+			set(sus, "mode", "Activity right now");
+			expect(1, 2);
+			expect(-1, 1, Sus.Sign.PLAYERS);
+			set(sus, "mode", "Old plants");
+			expect(-1, 4, Sus.Sign.GROWN);
+			expect(-1, 1);
+			set(sus, "mode", "Bases");
+			expect(-2, 2, Sus.Sign.STORAGE);
+			expect(-1, 4);
+			set(sus, "mode", "Own choice");
+			set(sus, "sign_storage", false);
+			expect(-2, 2);
+			set(sus, "sign_storage", true);
+			set(sus, "mode", "Everything");
+			set(sus, "sensitivity", 1);
+			expect(1, 2);
+			set(sus, "sensitivity", 5);
+		});
+		set(sus, "tell", false);
+		s.cmd("kill @e[type=armor_stand]", "setblock 0 -45 0 air", "fill -13 -60 66 -5 -46 70 air", "fill 32 -61 64 39 -61 71 grass_block", "fill -48 -61 0 -41 -61 7 grass_block", "tp @s 0.5 -60 0.5 0 5");
+		for (String b : built) if (!b.contains("farmland")) s.cmd(b.startsWith("setblock") ? b.replaceAll(" [a-z_]+$", " air") : b.replaceAll(" [a-z_]+(\\[.*])?$", " air"));
+	}
+
+	/** Land nobody has touched should stay nearly unmarked. Leaves the test world, so on its own. */
+	private void wild() {
+		var old = s.world;
+		try (var w = s.c.worldBuilder().setUseConsistentSettings(false).adjustSettings(u -> {
+			u.setSeed("nyx");
+			u.setAllowCommands(true);
+		}).create()) {
+			s.world = w;
+			s.client(mc -> mc.options.renderDistance().set(10));
+			s.cmd("gamemode spectator @a");
+			with("sus_chunks", () -> {
+				int all = 0, wrong = 0;
+				var places = new java.util.LinkedHashMap<String, net.minecraft.core.BlockPos>();
+				places.put("start", new net.minecraft.core.BlockPos(0, 0, 0));
+				places.put("far", new net.minecraft.core.BlockPos(5000, 0, 3000));
+				for (var tag : List.of(net.minecraft.tags.StructureTags.VILLAGE, net.minecraft.tags.StructureTags.MINESHAFT, net.minecraft.tags.StructureTags.ON_BURIED_TRIAL_CHAMBERS_MAPS, net.minecraft.tags.StructureTags.ON_ANCIENT_CITY_MAPS,
+					net.minecraft.tags.StructureTags.ON_OCEAN_MONUMENT_MAPS, net.minecraft.tags.StructureTags.ON_JUNGLE_PYRAMID_MAPS, net.minecraft.tags.StructureTags.ABANDONED_CAMP))
+					places.put(tag.location().getPath(), w.getServer().computeOnServer(sv -> sv.overworld().findNearestMapStructure(tag, net.minecraft.core.BlockPos.ZERO, 100, false)));
+				places.put("nether", new net.minecraft.core.BlockPos(0, 0, 0));
+				for (var e : places.entrySet()) {
+					if (e.getValue() == null) continue;
+					s.cmd("execute in " + (e.getKey().equals("nether") ? "the_nether" : "overworld") + " run tp @p " + e.getValue().getX() + " 100 " + e.getValue().getZ());
+					s.c.waitTicks(260);
+					String got = s.c.computeOnClient(mc -> {
+						StringBuilder b = new StringBuilder();
+						int loaded = 0, marked = 0;
+						var here = mc.player.chunkPosition();
+						for (int x = -10; x <= 10; x++) {
+							for (int z = -10; z <= 10; z++) {
+								if (!mc.level.getChunkSource().hasChunk(here.x() + x, here.z() + z)) continue;
+								loaded++;
+								var signs = Plus.SUS.signs(new net.minecraft.world.level.ChunkPos(here.x() + x, here.z() + z));
+								if (signs.isEmpty()) continue;
+								marked++;
+								b.append(' ').append(signs);
+							}
+						}
+						return marked + " " + loaded + " " + b;
+					});
+					System.out.println("PLUS ok wild " + e.getKey() + ": " + got);
+					wrong += Integer.parseInt(got.split(" ")[0]);
+					all += Integer.parseInt(got.split(" ")[1]);
+				}
+				s.check(all > 1000 && wrong < all / 100, wrong + " of " + all + " untouched chunks marked");
+			});
+		} finally {
+			s.world = old;
+		}
+	}
+
+	private void expect(int x, int z, Sus.Sign... signs) {
+		var got = s.c.computeOnClient(mc -> Plus.SUS.signs(new net.minecraft.world.level.ChunkPos(x, z)));
+		s.check(got.equals(List.of(signs)), "chunk " + x + " " + z + " is marked for " + got + " instead of " + List.of(signs));
+	}
+
 	private void see() {
 		reset();
 		s.cmd("time set noon", "tp @s 0.5 -60 0.5 0 5", "fill -4 -60 4 4 -57 4 stone");
@@ -854,6 +979,8 @@ public final class PlusScenes {
 		s.cmd("setblock -3 -60 6 chest", "setblock 3 -60 7 ender_chest", "setblock 0 -60 6 diamond_ore", "setblock 0 -59 6 deepslate_diamond_ore");
 		for (String style : List.of("Glow", "Box", "Filled box")) with("esp", () -> shot("esp-" + style.charAt(0), 8), "style", style, "monsters", true, "items", true);
 		for (String m : List.of("esp", "chams")) with(m, () -> shot("tracers-" + m, 8), "monsters", true, "tracers", true);
+		s.cmd("summon item 2.5 -60 14 {Item:{id:\"totem_of_undying\",count:1}}", "summon item -2.5 -60 14 {Item:{id:\"dirt\",count:9}}", "summon item 0.5 -60 14 {Item:{id:\"netherite_scrap\",count:3}}");
+		with("item_esp", () -> shot("items", 8), "tracers", true);
 		with("search", () -> shot("tracers-search", 40), "tracers", true, "tracers_width", 3);
 		with("chams", () -> shot("chams", 8), "monsters", true);
 		with("storage_esp", () -> shot("storage", 20), "tracers", true);

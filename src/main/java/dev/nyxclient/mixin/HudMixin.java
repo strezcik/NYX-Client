@@ -79,6 +79,7 @@ abstract class HudMixin {
 	/** Names and damage numbers sit under everything else on the HUD. */
 	@Inject(method = "extractCrosshair", at = @At("HEAD"))
 	private void nyx$tags(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
+		dev.nyxclient.ui.ChunkMarks.icons(g);
 		WorldTags.draw(g);
 	}
 

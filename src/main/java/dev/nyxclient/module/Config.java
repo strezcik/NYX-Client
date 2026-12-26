@@ -47,6 +47,7 @@ public final class Config {
 	/** Keeps the current setup under the old profile and brings up the new one; a new profile starts as a copy. */
 	public static void switchProfile(String from, String to) {
 		if (Saver.now(profile(from), json())) read(profile(to), true);
+		Codes.forget();
 		dirty = true;
 	}
 
@@ -144,11 +145,29 @@ public final class Config {
 		if (!dirty) return;
 		dirty = false;
 		Saver.later(FILE, json());
+		Saver.later(FILE.resolveSibling("setup-code.txt"), Codes.make(null));
+	}
+
+	/** The launcher shares instances: it reads the code of this setup, and leaves the one that came with a shared instance. */
+	public static void started() {
+		Path given = FILE.resolveSibling("use-code.txt");
+		if (Files.isRegularFile(given)) {
+			try {
+				JsonObject code = Codes.read(Files.readString(given));
+				Files.delete(given);
+				if (code != null) Codes.use(code);
+			} catch (IOException e) {
+				LOG.warn("Couldn't use {}", given, e);
+			}
+		}
+		Saver.later(FILE.resolveSibling("setup-code.txt"), Codes.make(null));
 	}
 
 	/** The game is closing: there is no later. */
 	public static void saveNow() {
-		if (dirty) Saver.now(FILE, json());
+		if (!dirty) return;
+		Saver.now(FILE, json());
+		Saver.now(FILE.resolveSibling("setup-code.txt"), Codes.make(null));
 	}
 
 	/** Every module as it is right now. */

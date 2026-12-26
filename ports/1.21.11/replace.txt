@@ -1,0 +1,161 @@
+# 1.21.11, on top of 26.2 and 26.1.
+
+# Names.
+* | extractRenderState(Lnet/minecraft/world/ | fillState(Lnet/minecraft/world/
+* | extractRenderStateWithTooltipAndSubtitles | renderWithTooltipAndSubtitles
+* | PlayerFaceExtractor.extractRenderState( | PlayerFaceRenderer.draw(
+* | PlayerFaceExtractor | PlayerFaceRenderer
+* | extractRenderState | render
+* | fillState(Lnet/minecraft/world/ | extractRenderState(Lnet/minecraft/world/
+* | extractWidgetRenderState | renderWidget
+* | extractOverlay( | renderOverlay(
+* | extractBackground( | renderBackground(
+* | extractTitle | renderTitle
+* | extractSlots | renderSlots
+* | extractSlot | renderSlot
+* | extractSelectedItemName | renderSelectedItemName
+* | extractOverlayMessage | renderOverlayMessage
+* | extractImage( | renderImage(
+* | extractHotbarAndDecorations | renderHotbarAndDecorations
+* | extractCrosshair | renderCrosshair
+* | extractVignette | renderVignette
+* | extractUsage | renderUsage
+* | extractTextureOverlay | renderTextureOverlay
+* | extractSelection | renderSelection
+* | extractPortalOverlay | renderPortalOverlay
+* | extractPlayerHealth | renderPlayerHealth
+* | extractPingIcon | renderPingIcon
+* | extractPanorama | renderPanorama
+* | extractEffects | renderEffects
+* | extractDeathBackground | renderDeathBackground
+* | extractContents( | renderContents(
+* | extractConfusionOverlay | renderConfusionOverlay
+* | extractChunksForRendering( | renderChunksForRendering(
+* | extractBossOverlay( | renderBossOverlay(
+LoadingOverlayMixin.java | extractProgressBar | drawProgressBar
+BossBarMixin.java | extractBar( | drawBar(
+* | GuiGraphicsExtractor | GuiGraphics
+* | net.minecraft.client.multiplayer.chat.GuiMessage | net.minecraft.client.GuiMessage
+* | net.minecraft.client.renderer.block.dispatch.BlockStateModel | net.minecraft.client.renderer.block.model.BlockStateModel
+* | net.minecraft.client.renderer.state.level. | net.minecraft.client.renderer.state.
+* | net/minecraft/client/renderer/state/level/ | net/minecraft/client/renderer/state/
+* | net.minecraft.client.renderer.state.gui. | net.minecraft.client.gui.render.state.
+* | net.minecraft.client.resources.model.geometry.BakedQuad | net.minecraft.client.renderer.block.model.BakedQuad
+* | net.minecraft.client.resources.model.sprite.Material | net.minecraft.client.resources.model.Material
+* | net.minecraft.client.renderer.block.BlockAndTintGetter | net.minecraft.world.level.BlockAndTintGetter
+* | net.minecraft.world.inventory.ContainerInput | net.minecraft.world.inventory.ClickType
+* | net/minecraft/world/inventory/ContainerInput | net/minecraft/world/inventory/ClickType
+* | ContainerInput. | ClickType.
+* | ContainerInput  | ClickType 
+* | handleContainerInput | handleInventoryMouseClick
+* | net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper | net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper
+* | KeyMappingHelper.registerKeyMapping | KeyBindingHelper.registerKeyBinding
+* | KeyMappingHelper.getBoundKeyOf | KeyBindingHelper.getBoundKeyOf
+
+# How things are drawn.
+* | com.mojang.blaze3d.pipeline.ColorTargetState | dev.nyxclient.compat.ColorTargetState
+* | com.mojang.blaze3d.pipeline.DepthStencilState | dev.nyxclient.compat.DepthStencilState
+* | com.mojang.blaze3d.platform.CompareOp | dev.nyxclient.compat.CompareOp
+HandAura.java | .withColorTargetState(target) | .withColorTargetState(target).withDepthStencilState(java.util.Optional.empty())
+WorldSky.java | .withColorTargetState(ColorTargetState.DEFAULT) | .withColorTargetState(ColorTargetState.DEFAULT).withDepthStencilState(java.util.Optional.empty())
+
+# Chat.
+* | net.minecraft.client.GuiMessageSource | dev.nyxclient.compat.GuiMessageSource
+nyxclient.mixins.json | "client": [ | "client": ["ChatLineMixin", "AfterWaterMixin",
+nyxclient.mixins.json | \n		"BlockDisplayMixin",\n		"BlockDisplayStateAccess", | 
+
+# Java 21.
+* | "JAVA_25" | "JAVA_21"
+fabric.mod.json | ">=25" | ">=21"
+TunnelHost.java | InetAddress.ofLiteral("127.0.0.1") | new java.net.InetSocketAddress("127.0.0.1", 0).getAddress()
+
+# Small things.
+* | ChunkPos.pack( | ChunkPos.asLong(
+* | ChunkPos.containing( | new ChunkPos(
+* | addGuiElement( | submitGuiElement(
+* | getGameRenderState().levelRenderState | getLevelRenderState()
+* | minecraft.textInputManager().startTextInput(); | 
+* | minecraft.textInputManager().stopTextInput(); | 
+NyxPauseScreen.java | minecraft.options, true) | minecraft.options)
+NyxTitleScreen.java | minecraft.options, false) | minecraft.options)
+Clock.java | getOverworldClockTime() | getDayTime()
+Target.java | SpawnEggItem.byId(e.getType()).map( | java.util.Optional.ofNullable(SpawnEggItem.byId(e.getType())).map(
+FrameLimitMixin.java | getWindow().isFocused() | isWindowActive()
+LightLevels.java | maxInclusive() | getMaxValue()
+Glint.java | net.minecraft.client.renderer.feature.ItemFeatureRenderer | net.minecraft.client.renderer.entity.ItemRenderer
+Glint.java | ItemFeatureRenderer. | ItemRenderer.
+Previews.java | ClientTooltipComponentCallback | TooltipComponentCallback
+Previews.java | getMapRenderer().render( | getMapRenderer().extractRenderState(
+Accessories.java | entityTranslucentCullItemTarget | itemEntityTranslucentCull
+Accessories.java | entityCutoutCull | entityCutout
+BlockFx.java | s.cardinalLighting = level.cardinalLighting(); | s.level = level;
+BlockFx.java | \n		s.lightEngine = level.getLightEngine(); | 
+EntityRendererMixin.java | state.nameTag, state.scoreText, | state.nameTag, state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a ? a.scoreText : null,
+EntityRendererMixin.java | state.scoreText = null; | if (state instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState a) a.scoreText = null;
+LevelLoadingScreenMixin.java | renderChunksForRendering | renderChunks
+StreamGuard.java | (null, | (
+StreamGuard.java | wglGetCurrentContext(null) | wglGetCurrentContext()
+StreamGuard.java | \n				mc.gameRenderer.update(delta, advance);\n				try (var gizmos = mc.levelRenderer.collectPerFrameGizmos()) {\n					mc.gameRenderer.extract(delta, advance);\n				} | 
+Shots.java | \n			try (var gizmos = mc.levelRenderer.collectPerFrameGizmos()) {\n				mc.gameRenderer.update(delta, true);\n				mc.gameRenderer.extract(delta, true);\n			} | 
+Letter.java | public void render(Matrix4fc pose | public void render(org.joml.Matrix4f pose
+
+# World.
+LevelExtractorMixin.java | method = "extractLevel" | method = "renderLevel"
+LevelExtractorMixin.java | nyx$begin(DeltaTracker delta, Camera camera, float partialTicks, CallbackInfo ci) | nyx$begin(CallbackInfo ci)
+WorldDrawMixin.java | method = "extractLevel" | method = "renderLevel"
+LightMixin.java | submitBlockDestroyAnimation | submitBlockEntities
+LightMixin.java | SubmitNodeCollector nodes, LevelRenderState state | LevelRenderState state, SubmitNodeStorage nodes
+LightMixin.java | if (nodes instanceof SubmitNodeStorage storage) See.submit(storage, | See.submit(nodes,
+Fog.java | change(FogData fog, | change(FogData fog, org.joml.Vector4f color,
+Fog.java | fog.color. | color.
+
+# Models of blocks.
+* | BlockStateModelPart | BlockModelPart
+* | Material.Baked particleMaterial() | net.minecraft.client.renderer.texture.TextureAtlasSprite particleIcon()
+* | base.particleMaterial() | base.particleIcon()
+* | \n\n		@Override\n		public int materialFlags() {\n			return base.materialFlags();\n		} | 
+BlockSwap.java | q.materialInfo().sprite() | q.sprite()
+BlockSwap.java | q.packedUV3(), q.direction(), q.materialInfo()) | q.packedUV3(), q.tintIndex(), q.direction(), q.sprite(), q.shade(), q.lightEmission())
+BlockSwap.java | \n		var info = q.materialInfo(); | 
+BlockSwap.java | info.sprite() | q.sprite()
+BlockSwap.java | info.lightEmission() | q.lightEmission()
+BlockSwap.java | uv(q.packedUV3(), from, to), q.direction(),\n			new BakedQuad.MaterialInfo(to, info.layer(), info.itemRenderType(), info.tintIndex(), info.shade(), light)) | uv(q.packedUV3(), from, to), q.tintIndex(), q.direction(), to, q.shade(), light)
+Xray.java | \n		private static final Map<BakedQuad.MaterialInfo, BakedQuad.MaterialInfo> LIT = new ConcurrentHashMap<>();\n | 
+Xray.java | \n				var lit = LIT.computeIfAbsent(q.materialInfo(), i -> new BakedQuad.MaterialInfo(i.sprite(), i.layer(), i.itemRenderType(), i.tintIndex(), i.shade(), 15)); | 
+Xray.java | q.direction(), lit) | q.tintIndex(), q.direction(), q.sprite(), q.shade(), 15)
+XrayModelMixin.java | BlockStateModelSet | BlockModelShaper
+XrayModelMixin.java | method = "get" | method = "getBlockModel"
+XrayFaceMixin.java | private boolean nyx$xray | private static boolean nyx$xray
+XrayFluidMixin.java | FluidRenderer.Output output | com.mojang.blaze3d.vertex.VertexConsumer out
+XrayFluidMixin.java | FluidRenderer | LiquidBlockRenderer
+
+# Nothing to save on block displays.
+Savings.java | 	/** The model a block display shows; built only the first time it is seen. */\n	public static BlockModelRenderState display(BlockState block, Consumer<BlockModelRenderState> build) {\n		BlockModelSet models = Minecraft.getInstance().getModelManager().getBlockModelSet();\n		if (models != displaysFrom) {\n			displaysFrom = models;\n			DISPLAYS.clear();\n		}\n		BlockModelRenderState known = DISPLAYS.get(block);\n		if (known == null) {\n			build.accept(known = new BlockModelRenderState());\n			DISPLAYS.put(block, known);\n		}\n		return known;\n	}\n\n | 
+Savings.java | 	/** Finished models of block displays, for as long as the loaded resources stay the same. */\n	private static final Map<BlockState, BlockModelRenderState> DISPLAYS = new IdentityHashMap<>();\n	private static BlockModelSet displaysFrom;\n | 
+Savings.java | import net.minecraft.client.renderer.block.BlockModelSet;\nimport net.minecraft.client.renderer.block.BlockModelRenderState;\n | 
+
+# Moved places.
+CloudsMixin.java | getCloudStatus | getCloudsType
+GuiRenderStateMixin.java | "addText" | "submitText"
+ScoreboardMixin.java | lambda$displayScoreboardSidebar$1 | method_55439
+SignTextMixin.java | extractSignText | renderSignText
+SignTextMixin.java | (GuiGraphics g, Vector2f cursor, CallbackInfo ci) | (GuiGraphics g, CallbackInfo ci)
+SuggestionsMixin.java | GuiGraphics;text( | GuiGraphics;drawString(
+ViewMixin.java | "alignWithEntity" | "setup"
+ViewMixin.java | nyx$freecam(float partial, CallbackInfo ci) { | nyx$freecam(net.minecraft.world.level.Level level, net.minecraft.world.entity.Entity entity, boolean far, boolean mirrored, float partial, CallbackInfo ci) {
+BodyMixin.java | 	@ModifyReturnValue(method = "getLiquidCollisionShape", at = @At("RETURN"))\n	private VoxelShape nyx$surface(VoxelShape shape) {\n		return nyx$walksOnWater() ? Shapes.box(0, 0, 0, 1, 0.875, 1) : shape;\n	}\n\n | 
+nyxplus.mixins.json | "client": [ | "client": ["WaterMixin",
+
+# The tests.
+* | .getClientLevel() | .getClientWorld()
+PlusScenes.java | e.typeHolder() | e.getType().builtInRegistryHolder()
+PlusScenes.java | .advanceGameTime(1000) | .advanceTime(1000, true)
+Scenes.java | Minecraft.getInstance().options, true) | Minecraft.getInstance().options)
+Scenes.java | mc.getModelManager().getBlockStateModelSet().get(state) | mc.getBlockRenderer().getBlockModel(state)
+Scenes.java | GetWindowRect(null,  | GetWindowRect(
+Scenes.java | GetWindowLongPtr(null,  | GetWindowLongPtr(
+Scenes.java | mc.renderFrame(true); | try (var gizmos = mc.levelRenderer.collectPerFrameGizmos()) {\n					mc.gameRenderer.render(mc.getDeltaTracker(), true);\n				}
+world_text.vsh | #moj_import <minecraft:sample_lightmap.glsl>\n | 
+world_text.vsh | sample_lightmap(Sampler2, UV2) | texelFetch(Sampler2, UV2 / 16, 0)
+# Outside the development setup the class has another name.
+VanillaStyle.java | slot.getClass().getSimpleName().equals("CustomCreativeSlot") | slot instanceof CreativeModeInventoryScreen.CustomCreativeSlot

@@ -39,6 +39,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Block;
@@ -62,6 +63,12 @@ public final class See {
 	static final Setting.Choice CHAMS_COLOR = CHAMS.choice("color", "Color", Palette.NAMES);
 	static final Targets CHAMS_FOR = new Targets(CHAMS, true, false, false);
 	private static final Tracer CHAMS_LINES = new Tracer(CHAMS);
+
+	static final Flag VALUABLES = flag("item_esp", "Item ESP", "Shows valuable items on the ground through walls");
+	static final Setting.Text VALUABLES_WHAT = VALUABLES.text("what", "Items", "diamond, netherite, ancient_debris, emerald, elytra, totem, golden_apple, shulker_box, beacon, nether_star, trident, mace", "Names, with commas", 300);
+	static final Setting.Choice VALUABLES_COLOR = VALUABLES.choice("color", "Color", Palette.NAMES);
+	static final Setting.Toggle VALUABLES_NAMES = VALUABLES.toggle("names", "Name and amount", true);
+	private static final Tracer VALUABLES_LINES = new Tracer(VALUABLES);
 
 	static final Flag STORAGE = flag("storage_esp", "Storage ESP", "Shows chests and other storage through walls");
 	static final Setting.Text STORAGE_WHAT = STORAGE.text("what", "Blocks", "chest, barrel, shulker_box, hopper, spawner", "Names, with commas", 300);
@@ -156,6 +163,8 @@ public final class See {
 	private static int scan, lightScan;
 	private static String searched = "", xray = "";
 	private static volatile List<String> xrayFor = List.of();
+	private static final Map<Item, Boolean> VALUABLE = new HashMap<>();
+	private static String valued = "";
 	private static final Map<Block, Boolean> XRAY_SHOWS = new ConcurrentHashMap<>();
 
 	private See() {
@@ -173,6 +182,18 @@ public final class See {
 			if (id.equals(want) || id.endsWith("_" + want)) return true;
 		}
 		return false;
+	}
+
+	/** "diamond" fits everything made of it, "totem" the totem of undying. */
+	static boolean valuable(Item i) {
+		if (!valued.equals(VALUABLES_WHAT.get())) {
+			valued = VALUABLES_WHAT.get();
+			VALUABLE.clear();
+		}
+		return VALUABLE.computeIfAbsent(i, k -> {
+			String id = "_" + BuiltInRegistries.ITEM.getKey(k).getPath() + "_";
+			return VALUABLES_WHAT.list().stream().anyMatch(n -> id.contains("_" + n.replace("minecraft:", "").replace(' ', '_') + "_"));
+		});
 	}
 
 	// ---- freecam ----
@@ -550,6 +571,23 @@ public final class See {
 				if (esp && esp(e)) ESP_LINES.line(e, partial, Palette.argb(ESP_COLOR, 0.8f));
 				else if (chams && CHAMS_FOR.is(e)) CHAMS_LINES.line(e, partial, Palette.argb(CHAMS_COLOR, 0.8f));
 				else if (names && farName(e)) NAMES_LINES.line(e, partial, Anim.white(0.8f));
+			}
+		}
+		if (VALUABLES.enabled()) {
+			GizmoStyle style = style(VALUABLES_COLOR, 0.2f);
+			int color = Palette.argb(VALUABLES_COLOR, 0.8f), left = 300;
+			Vec3 eye = mc().gameRenderer.mainCamera().position();
+			for (Entity e : mc().level.entitiesForRendering()) {
+				if (!(e instanceof ItemEntity i) || !valuable(i.getItem().getItem())) continue;
+				if (left-- <= 0) break;
+				Vec3 at = e.getPosition(partial);
+				Gizmos.cuboid(e.getBoundingBox().move(at.subtract(e.position())).inflate(0.06), style).setAlwaysOnTop();
+				VALUABLES_LINES.line(e, partial, color);
+				if (!VALUABLES_NAMES.get()) continue;
+				int n = i.getItem().getCount();
+				// Grows with the distance, so it stays readable.
+				float size = (float) Math.max(0.32, eye.distanceTo(at) * 0.035);
+				Gizmos.billboardText(i.getItem().getHoverName().getString() + (n > 1 ? " x" + n : ""), at.add(0, 0.45 + size * 0.6, 0), TextGizmo.Style.whiteAndCentered().withScale(size)).setAlwaysOnTop();
 			}
 		}
 		if (STORAGE.enabled()) {

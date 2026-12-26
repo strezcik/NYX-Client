@@ -1,0 +1,164 @@
+# From 26.2 back to 26.1, 26.1.1 and 26.1.2. Same form as in ports/26.2.
+fabric.mod.json | "minecraft": "26.2" | "minecraft": ">=26.1 <=26.1.2"
+nyxclient.mixins.json | "client": [ | "client": ["AfterMixin",
+
+# The screen and what lies over the game belong to Minecraft itself, and Hud is called Gui.
+* | .gui.screen() | .screen
+* | .gui.setScreen( | .setScreen(
+* | .gui.toastManager() | .getToastManager()
+* | .gui.overlay() | .getOverlay()
+* | .gui.hud.isHidden() | .options.hideGui
+* | mc.gui.hud.toggle() | mc.options.hideGui = !mc.options.hideGui
+* | .gui.hud. | .gui.
+* | import net.minecraft.client.gui.Hud; | import net.minecraft.client.gui.Gui;
+* | Hud.getMobEffectSprite( | Gui.getMobEffectSprite(
+* | @Mixin(Hud.class) | @Mixin(Gui.class)
+* | Lnet/minecraft/client/gui/Hud; | Lnet/minecraft/client/gui/Gui;
+Shots.java | mc.showDebugChat( | mc.gui.getChat().addClientSystemMessage(
+GuiMixin.java | import net.minecraft.client.gui.Gui; | import net.minecraft.client.Minecraft;
+GuiMixin.java | @Mixin(Gui.class) | @Mixin(Minecraft.class)
+GuiMixin.java | 	@ModifyExpressionValue(method = "extractRenderState", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Gui;screen:Lnet/minecraft/client/gui/screens/Screen;"))\n	private Screen nyx$forViewers(Screen screen) {\n		return StreamGuard.screen(screen);\n	}\n | 
+
+# The camera, the state of a frame and the frame itself.
+WorldFx.java | Minecraft.getInstance().gameRenderer.gameRenderState().useShaderTransparency() | Minecraft.useShaderTransparency()
+* | .gameRenderer.mainRenderTarget() | .getMainRenderTarget()
+* | .mainCamera() | .getMainCamera()
+* | .gameRenderState() | .getGameRenderState()
+Sky.java | .panorama().extractRenderState(g, w, h) | .getPanorama().extractRenderState(g, w, h, true)
+StreamGuard.java | mc.gameRenderer.update(delta) | mc.gameRenderer.update(delta, advance)
+Shots.java | mc.gameRenderer.update(delta) | mc.gameRenderer.update(delta, true)
+StreamGuard.java | import com.mojang.blaze3d.systems.GpuSurface;\n | 
+StreamGuard.java | before(Minecraft mc, GpuSurface surface, boolean advance) | before(Minecraft mc, boolean advance)
+StreamGuard.java | !surface.isAcquired() | mc.getWindow().isMinimized()
+StreamGuard.java | surface.blitFromTexture(encoder, main.getColorTextureView()) | main.blitToScreen()
+StreamGuard.java | new Vector4f(0, 0, 0, 1) | 0xFF000000
+
+# LevelExtractor is a part of LevelRenderer.
+* | import net.minecraft.client.renderer.extract.LevelExtractor; | import net.minecraft.client.renderer.LevelRenderer;
+* | LevelExtractor.class | LevelRenderer.class
+* | (LevelExtractor) | (LevelRenderer)
+* | .levelExtractor. | .levelRenderer.
+* | collectPerFrameMainThreadGizmos() | collectPerFrameGizmos()
+* | collectPerFrameRenderThreadGizmos() | collectPerFrameGizmos()
+LevelExtractorMixin.java | method = "extract", | method = "extractLevel",
+LevelExtractorMixin.java | method = "extractGizmos", at = @At("HEAD") | method = "extractLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/debug/DebugRenderer;emitGizmos(Lnet/minecraft/client/renderer/culling/Frustum;DDDF)V")
+WorldDrawMixin.java | method = "extractGizmos", at = @At("HEAD") | method = "extractLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/debug/DebugRenderer;emitGizmos(Lnet/minecraft/client/renderer/culling/Frustum;DDDF)V")
+WorldDrawMixin.java | method = "isEntityVisible" | method = "extractVisibleEntities"
+WorldDrawMixin.java | @Local(argsOnly = true) Entity | @Local Entity
+BlockFx.java | level.destructionProgress() | mc.levelRenderer.destructionProgress
+BlockFx.java | .blockChanged(m.pos, Block.UPDATE_IMMEDIATE) | .blockChanged(level, m.pos, m.state, m.state, Block.UPDATE_IMMEDIATE)
+BlockFx.java | submitMovingBlock(pose, s, 0) | submitMovingBlock(pose, s)
+
+# After water and glass: see compat/After.
+WorldFx.java | 		var submit = new CustomFeatureRenderer.Submit(new PoseStack().last(), type, (pose, v) -> what.accept(v));\n | 
+WorldFx.java | (Minecraft.useShaderTransparency() ? order.solid : order.afterTerrain).submit(submit); | if (Minecraft.useShaderTransparency()) order.submitCustomGeometry(new PoseStack(), type, (pose, v) -> what.accept(v));\n		else dev.nyxclient.compat.After.add(type, new PoseStack().last(), (pose, v) -> what.accept(v));
+Accessories.java | nodes.order(0).afterTerrain.submit(new CustomFeatureRenderer.Submit(pose.last().copy(), type, what)) | dev.nyxclient.compat.After.add(type, pose.last().copy(), what)
+ArmorMixin.java | nodes.afterTerrain.submit(new ModelFeatureRenderer.Submit<>(type, pose.last().copy(), model, state, light, overlay, faded, uv, null)) | dev.nyxclient.compat.After.model(type, pose.last().copy(), model, state, light, overlay, faded, uv)
+
+# Pipelines and pictures.
+* | import com.mojang.blaze3d.GpuFormat; | import com.mojang.blaze3d.vertex.VertexFormatElement;
+* | import com.mojang.blaze3d.PrimitiveTopology; | import com.mojang.blaze3d.vertex.VertexFormat;
+* | import net.minecraft.client.renderer.BindGroupLayouts; | import com.mojang.blaze3d.shaders.UniformType;
+* | import com.mojang.blaze3d.pipeline.BindGroupLayout; | import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+Glass.java | VertexFormat.builder(0) | VertexFormat.builder()
+Glass.java | .addAttribute("Position", GpuFormat.RGB32_FLOAT) | .add("Position", VertexFormatElement.POSITION)
+Glass.java | .addAttribute("Color", GpuFormat.RGBA8_UNORM) | .add("Color", VertexFormatElement.COLOR)
+Glass.java | .addAttribute("UV0", GpuFormat.RG32_FLOAT) | .add("UV0", VertexFormatElement.UV0)
+Glass.java | .addAttribute("UV3", GpuFormat.RG32_FLOAT) | .add("UV3", dev.nyxclient.compat.Older.UV3)
+Glass.java | .addAttribute("LineWidth", GpuFormat.R32_FLOAT) | .add("LineWidth", VertexFormatElement.LINE_WIDTH)
+Glass.java | .withVertexBinding(0, FORMAT) | .withVertexFormat(FORMAT, VertexFormat.Mode.QUADS)
+Glass.java | builder.withBindGroupLayout(BindGroupLayouts.SAMPLER0) | builder.withSampler("Sampler0")
+WorldFx.java | .withVertexBinding(0, Glass.FORMAT).withPrimitiveTopology(PrimitiveTopology.QUADS) | .withVertexFormat(Glass.FORMAT, VertexFormat.Mode.QUADS)
+* | .withVertexBinding(0, Glass.FORMAT) | .withVertexFormat(Glass.FORMAT, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
+Text.java | .withBindGroupLayout(BindGroupLayouts.SAMPLER0) | .withSampler("Sampler0")
+Accessories.java | .withBindGroupLayout(BindGroupLayouts.SAMPLER1) | .withSampler("Sampler1")
+WorldSky.java | .withBindGroupLayout(BindGroupLayouts.PROJECTION).withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS).withBindGroupLayout(BindGroupLayouts.SAMPLER0) | .withUniform("Projection", UniformType.UNIFORM_BUFFER).withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER).withSampler("Sampler0")
+WorldSky.java | .withVertexBinding(0, DefaultVertexFormat.POSITION) | .withVertexFormat(DefaultVertexFormat.POSITION, VertexFormat.Mode.QUADS)
+WorldSky.java | 		.withPrimitiveTopology(PrimitiveTopology.QUADS)\n | 
+WorldSky.java | RenderSystem.getModelViewMatrixCopy() | RenderSystem.getModelViewMatrix()
+WorldSky.java | cube.slice() | cube
+# Everything has to be ready before the drawing starts.
+WorldSky.java | draw(RenderPass pass) | draw(java.util.function.Supplier<RenderPass> start)
+WorldSky.java | 		pass.setPipeline(PIPELINE);\n | 		var buffer = indices.getBuffer(36);\n		try (var pass = start.get()) {\n		pass.setPipeline(PIPELINE);\n
+WorldSky.java | indices.getBuffer(36), indices.type() | buffer, indices.type()
+WorldSky.java | pass.drawIndexed(36, 1, 0, 0, 0); | pass.drawIndexed(0, 0, 36, 1);\n		}
+HandAura.java | BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2 | 3
+Bloom.java | BindGroupLayouts.SAMPLER0_SAMPLER1 | 2
+* | , BindGroupLayouts.SAMPLER0, | , 1,
+HandAura.java | BindGroupLayout samplers | int samplers
+HandAura.java | RenderPipelines.register(RenderPipeline.builder()\n | RenderPipelines.register(dev.nyxclient.compat.Older.samplers(RenderPipeline.builder(), samplers)\n
+HandAura.java | .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS).withBindGroupLayout(samplers) | .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+HandAura.java | .withPrimitiveTopology(PrimitiveTopology.TRIANGLES) | .withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.TRIANGLES)
+HandAura.java | clearColorTexture(hand.getColorTexture(), new Vector4f(0)) | clearColorTexture(hand.getColorTexture(), 0)
+HandAura.java | out, Optional.empty(), null, OptionalDouble.empty()) | out, java.util.OptionalInt.empty())
+HandAura.java | pass.draw(3, 1, 0, 0) | pass.draw(0, 3)
+* | PrimitiveTopology.QUADS | VertexFormat.Mode.QUADS
+* | false, GpuFormat.RGBA8_UNORM) | false)
+Atlas.java | GpuFormat.R8_UNORM | com.mojang.blaze3d.textures.TextureFormat.RED8
+Atlas.java | writeToTexture(texture, zeros, 0, 0, 0, y, | writeToTexture(texture, zeros, com.mojang.blaze3d.platform.NativeImage.Format.LUMINANCE, 0, 0, 0, y,
+Atlas.java | writeToTexture(texture(), pixels, 0, 0, x, y, | writeToTexture(texture(), pixels, com.mojang.blaze3d.platform.NativeImage.Format.LUMINANCE, 0, 0, x, y,
+WorldText.java | RenderPipeline.builder(RenderPipelines.TEXT_SNIPPET)) | RenderPipeline.builder(RenderPipelines.TEXT_SNIPPET).withSampler("Sampler0"))
+WorldText.java | RenderPipeline.builder(RenderPipelines.WORLD_TEXT_SNIPPET)) | RenderPipeline.builder(RenderPipelines.TEXT_SNIPPET, RenderPipelines.FOG_SNIPPET).withSampler("Sampler0").withSampler("Sampler2"))
+
+# Near is 0 and far is 1 here, the other way round than later.
+* | CompareOp.GREATER_THAN_OR_EQUAL | CompareOp.LESS_THAN_OR_EQUAL
+WorldFx.java | , 1f, 10f) | , -1f, -10f)
+WorldText.java | , 1f, 10f) | , -1f, -10f)
+aura_mask.fsh | step(1e-7, texture(Sampler0, texCoord + px * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0)).r) | step(texture(Sampler0, texCoord + px * vec2(float(i & 1) * 2.0 - 1.0, float(i >> 1) * 2.0 - 1.0)).r, 0.9999999)
+hand_aura.fsh | step(1e-7, texture(Sampler1, at).r) | step(texture(Sampler1, at).r, 0.9999999)
+
+# The rest.
+* | EntityTypes | EntityType
+ProfileCard.java | import net.minecraft.client.model.Model; | import net.minecraft.client.model.player.PlayerModel;
+ProfileCard.java | private static Model.@Nullable Simple wide | private static @Nullable PlayerModel wide
+ProfileCard.java | new Model.Simple(models.bakeLayer(ModelLayers.PLAYER), RenderTypes::entityTranslucent) | new PlayerModel(models.bakeLayer(ModelLayers.PLAYER), false)
+ProfileCard.java | new Model.Simple(models.bakeLayer(ModelLayers.PLAYER_SLIM), RenderTypes::entityTranslucent) | new PlayerModel(models.bakeLayer(ModelLayers.PLAYER_SLIM), true)
+ProfileCard.java | PlayerFaceExtractor.extractRenderState(g, profile(), | PlayerFaceExtractor.extractRenderState(g, skin(),
+NyxPanel.java | FACES.computeIfAbsent(id, ResolvableProfile::createUnresolved), | net.minecraft.client.Minecraft.getInstance().playerSkinRenderCache().getOrDefault(FACES.computeIfAbsent(id, ResolvableProfile::createUnresolved)).playerSkin(),
+WorldHost.java | 			((IntegratedServerAccess) s).nyx$scope(MinecraftServer.MultiplayerScope.LAN);\n | 
+WorldHost.java | Minecraft.getInstance().execute(s::unpublishServer) | dev.nyxclient.compat.Older.unpublish(s)
+IntegratedServerAccess.java | \n	@Invoker("setMultiplayerScope")\n	void nyx$scope(MinecraftServer.MultiplayerScope scope);\n | 
+
+# No friends service yet.
+* | import net.minecraft.client.gui.screens.social.RemoteFriendListUpdateHandler;\n | 
+Accounts.java | import com.mojang.authlib.yggdrasil.FriendsService;\n | 
+Accounts.java | 		FriendsService friends = found.createFriendsService(token);\n | 
+Accounts.java | swap(mc, login, api, friends) | swap(mc, login, api)
+Accounts.java | UserApiService api, FriendsService friends) | UserApiService api)
+Accounts.java | 		game.nyx$friends().close();\n		var list = new RemoteFriendListUpdateHandler(friends, mc);\n		game.nyx$friends(list);\n		var social = new PlayerSocialManager(mc, api, friends, list);\n		game.nyx$social(social);\n		if (social.isFriendListEnabled()) list.start();\n | 		game.nyx$social(new PlayerSocialManager(mc, api));\n
+AccountAccess.java | 	@Accessor("remoteFriendListUpdateHandler")\n	RemoteFriendListUpdateHandler nyx$friends();\n\n	@Mutable\n	@Accessor("remoteFriendListUpdateHandler")\n	void nyx$friends(RemoteFriendListUpdateHandler friends);\n\n | 
+
+# Hooks whose place moved.
+HandMixin.java | "submitArmWithItem" | "renderArmWithItem"
+LevelRendererMixin.java | method = "submitFeatures" | method = "submitBlockDestroyAnimation"
+LevelRendererMixin.java | (LevelRenderState state, SubmitNodeCollector nodes, boolean outline, CallbackInfo ci) | (com.mojang.blaze3d.vertex.PoseStack pose, SubmitNodeCollector nodes, LevelRenderState state, CallbackInfo ci)
+LightMixin.java | method = "submitFeatures" | method = "submitBlockDestroyAnimation"
+LightMixin.java | (LevelRenderState state, SubmitNodeCollector nodes, boolean outline, CallbackInfo ci) | (com.mojang.blaze3d.vertex.PoseStack pose, SubmitNodeCollector nodes, LevelRenderState state, CallbackInfo ci)
+ScreenEffectMixin.java | method = "submitFire" | method = "renderFire"
+ScreenEffectMixin.java | (PoseStack pose, SubmitNodeCollector nodes, TextureAtlasSprite sprite, CallbackInfo ci) | (PoseStack pose, net.minecraft.client.renderer.MultiBufferSource buffers, TextureAtlasSprite sprite, CallbackInfo ci)
+ScreenEffectMixin.java | method = "buildFireQuad", constant = @Constant(intValue = -436207617) | method = "renderFire", constant = @Constant(floatValue = 0.9f)
+ScreenEffectMixin.java | private static int nyx$fireStrength(int color) { | private static float nyx$fireStrength(float alpha) {\n		return Modules.LOW_FIRE.enabled() ? (nyx$fire(Math.round(alpha * 255) << 24) >>> 24) / 255f : alpha;\n	}\n\n	@org.spongepowered.asm.mixin.Unique\n	private static int nyx$fire(int color) {
+ScreenshotMixin.java | "grab(Lnet/minecraft/client/Minecraft;Z)V" | "grab(Ljava/io/File;Lcom/mojang/blaze3d/pipeline/RenderTarget;Ljava/util/function/Consumer;)V"
+ScreenshotMixin.java | nyx$take(Minecraft mc, boolean panorama, CallbackInfo ci) | nyx$take(CallbackInfo ci)
+ScreenshotMixin.java | !panorama && Shots.take(mc) | Shots.take(Minecraft.getInstance())
+BlockEntityRenderMixin.java | , boolean global, CallbackInfoReturnable | , CallbackInfoReturnable
+BlockEntityRenderMixin.java | else if (!global && Savings | else if (((BlockEntityRenderDispatcher) (Object) this).getRenderer(entity) instanceof net.minecraft.client.renderer.blockentity.BlockEntityRenderer<?, ?> r && !r.shouldRenderOffScreen() && Savings
+EntityRendererMixin.java | "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V" | "createRenderState(Lnet/minecraft/world/entity/Entity;F)Lnet/minecraft/client/renderer/entity/state/EntityRenderState;"
+EntityRendererMixin.java | nyx$names(Entity entity, EntityRenderState state, float partialTicks, double nameDistance, double belowDistance, CallbackInfo ci) {\n | nyx$names(Entity entity, float partialTicks, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<EntityRenderState> cir) {\n		EntityRenderState state = cir.getReturnValue();\n
+FarNamesMixin.java | @ModifyVariable(method = "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V", at = @At("HEAD"), argsOnly = true, ordinal = 0) | @org.spongepowered.asm.mixin.injection.ModifyConstant(method = "extractRenderState(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V", constant = @org.spongepowered.asm.mixin.injection.Constant(doubleValue = 4096))
+FarNamesMixin.java | See.NAMES.enabled() ? 1024 : distance | See.NAMES.enabled() ? 1024 * 1024 : distance
+FarNamesMixin.java | "extractNameTags(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;FDD)V" | "extractRenderState(Lnet/minecraft/world/entity/Entity;Lnet/minecraft/client/renderer/entity/state/EntityRenderState;F)V"
+FontMixin.java | , "prepare8xTextOutline"}, at = @At("RETURN") | }, at = @At("RETURN")
+FontMixin.java | "prepare8xTextOutline" | "drawInBatch8xOutline"
+FontMixin.java | 	/** Text in the world: holograms and signs. */ | 	/** Glowing signs: first the outline, then the letters. */\n	@com.llamalad7.mixinextras.injector.ModifyExpressionValue(method = "drawInBatch8xOutline", at = @At(value = "FIELD", target = "Lnet/minecraft/client/gui/Font$PreparedTextBuilder;glyphs:Ljava/util/List;"))\n	private java.util.List<net.minecraft.client.gui.font.TextRenderable.Styled> nyx$outline(java.util.List<net.minecraft.client.gui.font.TextRenderable.Styled> glyphs) {\n		Letter.arrange(glyphs);\n		return glyphs;\n	}\n\n	@Inject(method = "drawInBatch8xOutline", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/Font$PreparedTextBuilder;visit(Lnet/minecraft/client/gui/Font$GlyphVisitor;)V"))\n	private void nyx$glowing(org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, @com.llamalad7.mixinextras.sugar.Local(ordinal = 1) Font.PreparedTextBuilder letters) {\n		Letter.arrange(((PreparedTextAccess) letters).nyx$glyphs());\n	}\n\n	/** Text in the world: holograms and signs. */
+
+# The tests.
+* | .getConnection().waitForChunksRender() | .getClientLevel().waitForChunksRender()
+Scenes.java | 	c.takeScreenshot( | 	Shot.take(c, 
+PlusScenes.java | s.c.takeScreenshot( | Shot.take(s.c, 
+Scenes.java | 	connection.waitForChunksRender() | 	connection.getClientLevel().waitForChunksRender()
+Scenes.java | net.minecraft.client.Screenshot.grab(mc, false) | net.minecraft.client.Screenshot.grab(mc.gameDirectory, mc.getMainRenderTarget(), said -> {})
+Scenes.java | 				mc.options.exclusiveFullscreen().set(exclusive);\n | 
+Scenes.java | 		client(mc -> mc.options.exclusiveFullscreen().set(false));\n | 
+Scenes.java | for (var f : mc.gui.getClass().getDeclaredFields()) { | for (var f : Minecraft.class.getDeclaredFields()) {
+Scenes.java | f.set(mc.gui, title); | f.set(mc, title);

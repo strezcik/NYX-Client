@@ -34,13 +34,15 @@ public final class Plus {
 	public static final Setting.Slider BIG_BOXES_BY = BIG_BOXES.slider("by", "Bigger by", 0.2f, 0.05f, 1, 0.05f, " blocks");
 	static final Targets BIG_BOXES_FOR = new Targets(BIG_BOXES, true, true, false);
 
+	public static final Sus SUS = new Sus();
+
 	/** Derp first: whatever really needs to look somewhere has the last word. */
 	public static final List<Module> ALL = List.of(new Help.Derp(),
 		KILL_AURA, new Fight.TeleportAura(), new Fight.TriggerBot(), new Fight.AutoClicker(), AIM_ASSIST, REACH, VELOCITY, CRITICALS, Fight.BACKTRACK, NO_COOLDOWN, W_TAP, SHIELD_BREAKER, STUN_SLAM, BIG_BOXES,
 		new Help.Surround(), new Help.HoleFill(), new Help.AutoTrap(), new Fight.AutoTotem(), new Fight.AutoArmor(), new Fight.AutoPot(), new Fight.AutoSoup(), new Fight.CrystalAura(), new Fight.AnchorAura(), new Fight.BowAimbot(),
 		Move.FLY, new Move.Speed(), Move.STEP, new Move.Spider(), Move.JESUS, Move.NO_FALL, Move.NO_SLOW, Move.LONG_JUMP, Move.HIGH_JUMP, new Move.ElytraFly(), new Move.BoatFly(), Move.BLINK, Move.TIMER,
 		Move.SAFE_WALK, Move.PARKOUR, Move.AUTO_WALK, Move.OMNI_SPRINT, Move.INVENTORY_MOVE,
-		See.ESP, See.CHAMS, See.STORAGE, See.SEARCH, See.LIGHT, See.XRAY, See.NAMES, See.FREECAM, See.NO_RENDER, See.CRUMBS, See.LOGOUTS, See.NEW_CHUNKS,
+		See.ESP, See.CHAMS, See.VALUABLES, See.STORAGE, See.SEARCH, See.LIGHT, See.XRAY, See.NAMES, See.FREECAM, See.NO_RENDER, See.CRUMBS, See.LOGOUTS, See.NEW_CHUNKS, SUS,
 		Help.SCAFFOLD, Help.FAST_BREAK, new Help.FastPlace(), Help.AUTO_TOOL, new Help.AutoMine(), Help.PACKET_MINE, Build.AREA_MINER, Build.BUILDER,
 		new Scan(), new Help.AutoRespawn(), new Help.AntiAfk(), new Help.FakePlayer());
 
@@ -64,6 +66,11 @@ public final class Plus {
 	}
 
 	// ---- called from the mixins ----
+
+	/** Before the server's change is in the world. */
+	public static void changing(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState now) {
+		SUS.changing(pos, now);
+	}
 
 	public static void frame() {
 		AIM_ASSIST.frame();

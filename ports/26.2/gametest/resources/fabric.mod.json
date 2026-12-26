@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "nyxclient-test",
+  "version": "1",
+  "name": "Nyx tests",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-client-gametest": ["dev.nyxclient.test.Scenes"]
+  },
+  "mixins": ["nyxtest.mixins.json"],
+  "depends": { "nyxclient": "*" }
+}

@@ -11,28 +11,33 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.SectionPos;
 import net.minecraft.gizmos.GizmoStyle;
 import net.minecraft.gizmos.Gizmos;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
 /** Blocks that move when they are placed, and a smooth picture of how far you have mined. */
 public final class BlockFx {
-	/** Longest that a chunk waits for a row of blocks being placed. */
-	private static final long PATIENCE = 500_000_000L, OVERLAP = 250_000_000L;
+	/** From the copy a chunk is drawn from until it is on the screen, and the longest to wait for one. */
+	private static final long OVERLAP = 100_000_000L, PATIENCE = 2_000_000_000L;
 
 	private static final class Moving {
 		final BlockPos pos;
-		final BlockState state;
+		/** What was there before; the chunk keeps showing it. */
+		final BlockState old;
+		BlockState state;
 		final long start = System.nanoTime();
-		/** When the chunk was told to draw it; 0 while it still moves. */
-		long handed;
+		/** When the chunk was told to draw it, and when it began to; 0 before. */
+		long handed, drawn;
 
-		Moving(BlockPos pos, BlockState state) {
+		Moving(BlockPos pos, BlockState old, BlockState state) {
 			this.pos = pos.immutable();
+			this.old = old;
 			this.state = state;
 		}
 	}
@@ -60,33 +65,34 @@ public final class BlockFx {
 
 	/** True when the chunk must not draw this change yet. */
 	public static boolean later(BlockPos pos, BlockState old, BlockState now) {
-		if (!placing && !PLACED.isEmpty()) {
-			// Something else changes here: nothing may be shown late because of an animation.
-			PLACED.removeIf(m -> m.pos.equals(pos));
-			hand();
+		for (Moving m : PLACED) {
+			if (!m.pos.equals(pos)) continue;
+			// A fence that connects while it moves is still the same fence.
+			if (now.getBlock() == m.state.getBlock()) {
+				m.state = now;
+				return m.handed == 0;
+			}
+			PLACED.remove(m);
+			break;
 		}
 		if (!placing || now.getRenderShape() != RenderShape.MODEL || now.getBlock() == old.getBlock()) return false;
-		for (Moving m : PLACED) if (m.pos.equals(pos)) return true;
-		PLACED.add(new Moving(pos, now));
+		PLACED.add(new Moving(pos, old, now));
 		return true;
 	}
 
-	/** A chunk section that waits for a block to settle; it is redrawn afterwards. */
-	public static boolean holds(int x, int y, int z) {
-		if (PLACED.isEmpty()) return false;
+	/** A chunk is about to be drawn from this copy: what still moves isn't in its place yet. */
+	public static void copied(@Nullable PalettedContainer<BlockState> copy, int x, int y, int z) {
 		for (Moving m : PLACED) {
-			if (m.handed == 0 && near(m.pos.getX(), x) && near(m.pos.getY(), y) && near(m.pos.getZ(), z)) return true;
+			BlockPos p = m.pos;
+			if (p.getX() >> 4 != x || p.getY() >> 4 != y || p.getZ() >> 4 != z) continue;
+			if (m.handed != 0) m.drawn = System.nanoTime();
+			else if (copy != null) copy.set(p.getX() & 15, p.getY() & 15, p.getZ() & 15, m.old);
 		}
-		return false;
-	}
-
-	private static boolean near(int block, int section) {
-		return block - 1 >> 4 <= section && block + 1 >> 4 >= section;
 	}
 
 	public static void broke(BlockPos pos, BlockState was) {
 		MINING.remove(pos);
-		if (Modules.BREAK_FX.enabled() && Modules.BREAK_SHRINK.get() && was.getRenderShape() == RenderShape.MODEL) BROKEN.add(new Moving(pos, was));
+		if (Modules.BREAK_FX.enabled() && Modules.BREAK_SHRINK.get() && was.getRenderShape() == RenderShape.MODEL) BROKEN.add(new Moving(pos, was, was));
 	}
 
 	/** How far the player's own block is, exactly instead of in ten steps. */
@@ -123,38 +129,16 @@ public final class BlockFx {
 		return (System.nanoTime() - from) / 1e9f;
 	}
 
-	/** The chunks take over once nothing moves any more. */
+	/** The chunk takes over each block that has arrived; the moving one stays until the chunk is ready. */
 	private static void settle() {
-		if (PLACED.isEmpty()) return;
 		long now = System.nanoTime();
-		float last = Modules.PLACE_TIME.get();
-		boolean moving = false, due = false;
 		for (Moving m : PLACED) {
-			if (m.handed != 0) continue;
-			if (seconds(m.start) < last) moving = true;
-			else due = true;
-			if (now - m.start > PATIENCE + last * 1e9) moving = false;
+			if (m.handed != 0 || seconds(m.start) < Modules.PLACE_TIME.get()) continue;
+			m.handed = now;
+			Minecraft.getInstance().levelExtractor.blockChanged(m.pos, Block.UPDATE_IMMEDIATE);
 		}
-		if (due && !moving) hand();
-		PLACED.removeIf(m -> m.handed != 0 && now - m.handed > OVERLAP);
+		PLACED.removeIf(m -> m.handed != 0 && (m.drawn != 0 && now - m.drawn > OVERLAP || now - m.handed > PATIENCE));
 	}
-
-	private static void hand() {
-		var chunks = Minecraft.getInstance().levelExtractor;
-		for (Moving m : PLACED) {
-			if (m.handed != 0) continue;
-			m.handed = System.nanoTime();
-			for (int x = m.pos.getX() - 1 >> 4; x <= m.pos.getX() + 1 >> 4; x++) {
-				for (int y = m.pos.getY() - 1 >> 4; y <= m.pos.getY() + 1 >> 4; y++) {
-					for (int z = m.pos.getZ() - 1 >> 4; z <= m.pos.getZ() + 1 >> 4; z++) HELD.add(SectionPos.asLong(x, y, z));
-				}
-			}
-		}
-		for (long s : HELD) chunks.setSectionDirty(SectionPos.x(s), SectionPos.y(s), SectionPos.z(s));
-		HELD.clear();
-	}
-
-	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet HELD = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
 	/** Before the picture is put together, so a chunk handed over now is already in it. */
 	public static void frame() {

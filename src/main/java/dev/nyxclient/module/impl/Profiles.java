@@ -1,7 +1,6 @@
 package dev.nyxclient.module.impl;
 
 import dev.nyxclient.ui.Lang;
-import dev.nyxclient.module.Codes;
 import dev.nyxclient.module.Category;
 import dev.nyxclient.module.Config;
 import dev.nyxclient.module.Flag;
@@ -21,18 +20,14 @@ public final class Profiles extends Flag {
 	private final Setting.Key[] keys = new Setting.Key[SLOTS];
 	private @Nullable String current;
 	private String server = "";
-	private final Setting.Action undo;
-	private long copied, asked, refused, used;
+	/** The setup to go back to after a server chose another one; stays over a restart. */
+	private final Setting.Text home;
 
 	public Profiles() {
-		super("profiles", Category.INTERFACE, "Profiles", "Four setups to switch between, and codes to share them", false);
-		action("copy", "Setup code of everything", () -> fresh(copied) ? "Copied" : "Copy", () -> {
-			Minecraft.getInstance().keyboardHandler.setClipboard(Codes.make(null));
-			copied = System.currentTimeMillis();
-		});
-		action("paste", "Use the code you copied", this::pasteLabel, this::paste);
-		undo = action("undo", "Go back to before the last code", () -> "Undo", this::undo);
-		undo.hidden = true;
+		super("profiles", Category.INTERFACE, "Profiles", "Four setups to switch between", false);
+		home = text("home", "Before the server", "", "", 1);
+		home.hidden = true;
+		action("here", "Use this setup on the server you are on", this::hereLabel, this::here);
 		for (int i = 0; i < SLOTS; i++) {
 			names[i] = text("name" + i, "Name " + (i + 1), NAMES[i], "Name", 24);
 			keys[i] = key("key" + i, "Key " + (i + 1), 0);
@@ -40,33 +35,29 @@ public final class Profiles extends Flag {
 		}
 	}
 
-	private static boolean fresh(long since) {
-		return System.currentTimeMillis() - since < 3000;
+	private static String server() {
+		var s = Minecraft.getInstance().getCurrentServer();
+		return s == null ? "" : s.ip.toLowerCase(Locale.ROOT);
 	}
 
-	private String pasteLabel() {
-		return fresh(refused) ? "No code found" : fresh(used) ? "Done" : fresh(asked) ? "Replace settings?" : "Paste";
+	/** The setup for a server, or -1. */
+	private int chosen(String ip) {
+		for (int i = 0; i < SLOTS && !ip.isEmpty(); i++) if (servers[i].list().stream().anyMatch(ip::contains)) return i;
+		return -1;
 	}
 
-	private void undo() {
-		Codes.undo();
-		undo.hidden = true;
+	private String hereLabel() {
+		return server().isEmpty() ? "Not on a server" : chosen(server()) == active.index() ? "Added" : "Add";
 	}
 
-	/** Asks once more: a code can change every setting. */
-	private void paste() {
-		var code = Codes.read(Minecraft.getInstance().keyboardHandler.getClipboard());
-		long now = System.currentTimeMillis();
-		if (code == null) refused = now;
-		else if (!fresh(asked)) {
-			asked = now;
-			refused = used = 0;
-		} else {
-			asked = 0;
-			used = now;
-			Codes.use(code);
-			undo.hidden = false;
-		}
+	private void here() {
+		String ip = server();
+		if (ip.isEmpty() || chosen(ip) == active.index()) return;
+		// One server, one setup.
+		for (Setting.Text t : servers) t.set(String.join(", ", t.list().stream().filter(s -> !ip.contains(s)).toList()));
+		Setting.Text mine = servers[active.index()];
+		mine.set(mine.get().isEmpty() ? ip : mine.get() + ", " + ip);
+		setEnabled(true);
 	}
 
 	public void pressed(int key) {
@@ -79,11 +70,16 @@ public final class Profiles extends Flag {
 	public void tick() {
 		Minecraft mc = Minecraft.getInstance();
 		if (current == null) current = active.get();
-		String now = mc.getCurrentServer() == null ? "" : mc.getCurrentServer().ip.toLowerCase(Locale.ROOT);
-		if (!now.equals(server)) {
+		String now = server();
+		if (!now.equals(server) || now.isEmpty() && !home.get().isEmpty()) {
 			server = now;
-			for (int i = 0; i < SLOTS && !now.isEmpty(); i++) {
-				if (servers[i].list().stream().anyMatch(now::contains)) active.set(String.valueOf(i + 1));
+			int want = chosen(now);
+			if (want >= 0) {
+				if (home.get().isEmpty()) home.set(active.get());
+				active.set(String.valueOf(want + 1));
+			} else if (!home.get().isEmpty()) {
+				active.set(home.get());
+				home.set("");
 			}
 		}
 		if (active.get().equals(current)) return;

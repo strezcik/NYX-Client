@@ -51,7 +51,7 @@ abstract class ContainerToolsMixin {
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void nyx$click(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
 		AbstractContainerScreen<?> screen = (AbstractContainerScreen<?>) (Object) this;
-		if (event.button() != 1 || !SlotTools.overButton(screen, event.x(), event.y())) return;
+		if (event.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || !SlotTools.overButton(screen, event.x(), event.y())) return;
 		SlotTools.sort(screen, null);
 		cir.setReturnValue(true);
 	}

@@ -40,6 +40,8 @@ import org.joml.Vector3fc;
 public final class WorldFx {
 	private static final DepthStencilState FLAT = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false, 1f, 10f), FREE = new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL, false);
 	public static final RenderType PUDDLE = type("puddle", "PUDDLE", FLAT), RING = type("ring", "RING", FLAT), WALL = type("wall", "WALL", FREE), MOTE = type("mote", "MOTE", FREE), TRAIL = type("trail", "TRAIL", FREE), TRAIL_THROUGH = type("trail_through", "TRAIL", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
+	/** A square with round corners; the second one also behind walls. */
+	static final RenderType PLATE = type("plate", "PLATE", FLAT), PLATE_THROUGH = type("plate_through", "PLATE", new DepthStencilState(CompareOp.ALWAYS_PASS, false));
 	/** Plain color. */
 	static final RenderType PLAIN = type("plain", "PLAIN", FLAT);
 	/** Sides of blocks with a thin outline that stays equally thin at any distance; the second one also behind walls. */
@@ -150,6 +152,7 @@ public final class WorldFx {
 		Trails.submit(mc, nodes, camera);
 		KillFx.submit(mc, nodes, camera);
 		BlockFx.submit(mc, nodes, camera);
+		ChunkMarks.submit(nodes, camera);
 		if (Modules.MOTES.enabled()) add(nodes, MOTE, v -> motes(mc, v, camera));
 	}
 

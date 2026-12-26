@@ -1,0 +1,133 @@
+# file (* = all) | what 26.3 has | what this version has. Applied top to bottom.
+* | com.mojang.renderpearl.api.GpuFormat | com.mojang.blaze3d.GpuFormat
+* | com.mojang.renderpearl.api.buffers.GpuBuffer | com.mojang.blaze3d.buffers.GpuBuffer
+* | com.mojang.renderpearl.api.commands.CommandEncoder | com.mojang.blaze3d.systems.CommandEncoder
+* | com.mojang.renderpearl.api.commands.RenderPass | com.mojang.blaze3d.systems.RenderPass
+* | com.mojang.renderpearl.api.device.GpuSurface | com.mojang.blaze3d.systems.GpuSurface
+* | com.mojang.renderpearl.api.pipeline.BindGroupLayout | com.mojang.blaze3d.pipeline.BindGroupLayout
+* | com.mojang.renderpearl.api.pipeline.BlendFunction | com.mojang.blaze3d.pipeline.BlendFunction
+* | com.mojang.renderpearl.api.pipeline.ColorTargetState | com.mojang.blaze3d.pipeline.ColorTargetState
+* | com.mojang.renderpearl.api.pipeline.CompareOp | com.mojang.blaze3d.platform.CompareOp
+* | com.mojang.renderpearl.api.pipeline.DepthStencilState | com.mojang.blaze3d.pipeline.DepthStencilState
+* | com.mojang.renderpearl.api.pipeline.PrimitiveTopology | com.mojang.blaze3d.PrimitiveTopology
+* | com.mojang.renderpearl.api.pipeline.RenderPipeline | com.mojang.blaze3d.pipeline.RenderPipeline
+* | com.mojang.renderpearl.api.textures.AddressMode | com.mojang.blaze3d.textures.AddressMode
+* | com.mojang.renderpearl.api.textures.FilterMode | com.mojang.blaze3d.textures.FilterMode
+* | com.mojang.renderpearl.api.textures.GpuTexture | com.mojang.blaze3d.textures.GpuTexture
+* | com.mojang.renderpearl.api.vertex.VertexFormat | com.mojang.blaze3d.vertex.VertexFormat
+* | com.mojang.renderpearl.backend.opengl.GlTexture | com.mojang.blaze3d.opengl.GlTexture
+* | com/mojang/renderpearl/api/buffers/GpuBuffer | com/mojang/blaze3d/buffers/GpuBuffer
+* | com/mojang/renderpearl/api/commands/CommandEncoder | com/mojang/blaze3d/systems/CommandEncoder
+* | com/mojang/renderpearl/api/commands/RenderPass | com/mojang/blaze3d/systems/RenderPass
+* | com/mojang/renderpearl/api/device/GpuSurface | com/mojang/blaze3d/systems/GpuSurface
+* | com/mojang/renderpearl/api/pipeline/RenderPipeline | com/mojang/blaze3d/pipeline/RenderPipeline
+* | com/mojang/renderpearl/api/textures/GpuTexture | com/mojang/blaze3d/textures/GpuTexture
+* | com.mojang.authlib.services.MinecraftServicesDiscoveryService | com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService
+* | com.mojang.authlib.services. | com.mojang.authlib.yggdrasil.
+* | InputConstants.isKeyDown( | dev.nyxclient.compat.Old.isKeyDown(
+* | InputConstants.Type.KEYBOARD | InputConstants.Type.KEYSYM
+* | com.mojang.blaze3d.Blaze3D.openPath( | net.minecraft.util.Util.getPlatform().openPath(
+* | Blaze3D.openPath( | net.minecraft.util.Util.getPlatform().openPath(
+* | Blaze3D.openUri( | net.minecraft.util.Util.getPlatform().openUri(
+* | startTextInput(this) | startTextInput()
+* | stopTextInput(this) | stopTextInput()
+* | , i.itemGlintRenderType(), i.itemGlintSpecialRenderType(), i.tintIndex(), i.shadeDirectionOverride(), 15 | , i.tintIndex(), i.shade(), 15
+BlockSwap.java | , info.itemGlintRenderType(), info.itemGlintSpecialRenderType(), info.tintIndex(), info.shadeDirectionOverride(),  | , info.tintIndex(), info.shade(), 
+* | net.minecraft.client.renderer.texture.UvMapping | net.minecraft.client.renderer.texture.TextureAtlasSprite
+* | IIILnet/minecraft/client/renderer/texture/UvMapping;I)V | IIILnet/minecraft/client/renderer/texture/TextureAtlasSprite;ILnet/minecraft/client/renderer/feature/ModelFeatureRenderer$CrumblingOverlay;)V
+* | @Nullable UvMapping | @Nullable TextureAtlasSprite
+ArmorMixin.java | int outline, Operation<Void> original | int outline, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay breaking, Operation<Void> original
+ArmorMixin.java | color, uv, outline) | color, uv, outline, breaking)
+ArmorMixin.java | trimmedArmorGlint() | armorEntityGlint()
+ArmorMixin.java | TYPE + "armorTrim(Lnet/minecraft/resources/Identifier;Z)Lnet/minecraft/client/renderer/rendertype/RenderType;" | "Lnet/minecraft/client/renderer/Sheets;armorTrimsSheet(Z)Lnet/minecraft/client/renderer/rendertype/RenderType;"
+ArmorMixin.java | nyx$clearTrim(Identifier texture, boolean decal, | nyx$clearTrim(boolean decal,
+ArmorMixin.java | RenderTypes.entityTranslucent(texture) : original.call(texture, decal) | RenderTypes.entityTranslucent(net.minecraft.client.renderer.Sheets.ARMOR_TRIMS_SHEET) : original.call(decal)
+ChamsMixin.java | int outline, Operation<Void> original | int outline, net.minecraft.client.renderer.feature.ModelFeatureRenderer.CrumblingOverlay breaking, Operation<Void> original
+ChamsMixin.java | tint, sprite, outline) | tint, sprite, outline, breaking)
+plus/Chams.java | overlay, color, null, 0) | overlay, color, null, 0, null)
+plus/Fight.java | mc().gameMode.dropItem(p, false) | p.drop(false)
+plus/Hands.java | import net.minecraft.network.protocol.game.ServerboundPunchPacket; | 
+plus/Hands.java | p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), false); | p.swing(InteractionHand.MAIN_HAND);
+plus/Hands.java | p.connection.send(ServerboundPunchPacket.INSTANCE); | 
+plus/Hands.java | p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getInteractAnimation(), false); | p.swing(InteractionHand.MAIN_HAND);
+NyxPauseScreen.java | new OptionsScreen(this, minecraft.options) | new OptionsScreen(this, minecraft.options, true)
+PacketListenerMixin.java | packet.entityIds() | packet.getEntityIds()
+Accounts.java | MinecraftServicesDiscoveryService.create(mc.getProxy(), true) | new com.mojang.authlib.yggdrasil.YggdrasilAuthenticationService(mc.getProxy())
+Accounts.java | 		mc.getPlayerSocialManager().getPresenceHandler().sendOfflinePresence(); | 
+WorldHost.java | s.setGuestCommandAccess(Modules.HOSTING.commands.get()); | s.getPlayerList().setAllowCommandsForAllPlayers(Modules.HOSTING.commands.get());
+Accessories.java | RenderTypes.entityTranslucentCull( | RenderTypes.entityTranslucentCullItemTarget(
+Accessories.java | .setOitPipelines(RenderPipelines.OIT_ENTITY_CULL) | 
+WorldText.java | import net.minecraft.client.renderer.oit.OitPipelineSet; | 
+WorldText.java | 	private static final OitPipelineSet OIT = RenderPipelines.register(OitPipelineSet.builder("nyx_text", base(RenderPipeline.builder(RenderPipelines.WORLD_TEXT_SNIPPET))).build()); | 
+WorldText.java | .setOitPipelines(OIT) | 
+Backdrop.java | copy.copyColorFrom(main) | dev.nyxclient.compat.Old.copyColor(main, copy)
+* | GpuFormat.RGBA8_UNORM, null) | false, GpuFormat.RGBA8_UNORM)
+* | RenderSystem.getCompiledPipeline(pipeline) | pipeline
+* | RenderSystem.getCompiledPipeline(PIPELINE) | PIPELINE
+HandAura.java | pass.setUniform("Sampler" + i | pass.bindTexture("Sampler" + i
+HandAura.java | 	public static void finish( | 	public static void clear() {\n		RenderSystem.getDevice().createCommandEncoder().clearColorTexture(hand.getColorTexture(), new Vector4f(0));\n	}\n\n	public static void finish(
+WorldSky.java | pass.setUniform("Sampler0" | pass.bindTexture("Sampler0"
+Previews.java | held.size() | dev.nyxclient.compat.Old.size(held)
+ui/Shots.java | mc.gameRenderer.render() | mc.gameRenderer.render(mc.getDeltaTracker(), mc.level != null)
+StreamGuard.java | mc.gameRenderer.render() | mc.gameRenderer.render(delta, advance)
+StreamGuard.java | private static boolean borderless; | public static boolean borderless;
+StreamGuard.java | on() ? !borderless || mc.getWindow().isExclusiveFullscreen() : borderless | on() != borderless
+StreamGuard.java | mc.getWindow().setExclusiveFullscreen(!borderless && mc.options.exclusiveFullscreen().get()); | if (mc.getWindow().isFullscreen()) ((dev.nyxclient.mixin.WindowAccess) (Object) mc.getWindow()).nyx$actually(false);
+StreamGuard.java | SDLProperties.SDL_GetPointerProperty(SDLVideo.SDL_GetWindowProperties(mc.getWindow().handle()), SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0L) | org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(mc.getWindow().handle())
+StreamGuard.java | SDLVideo.SDL_GetWindowSizeInPixels( | org.lwjgl.glfw.GLFW.glfwGetFramebufferSize(
+StreamGuard.java | import org.lwjgl.sdl.SDLProperties; | 
+StreamGuard.java | import org.lwjgl.sdl.SDLVideo; | 
+WorldFx.java | Minecraft.getInstance().gameRenderer.useImprovedTransparency() | Minecraft.getInstance().gameRenderer.gameRenderState().useShaderTransparency()
+WorldFx.java | Vector3fc sky = mc.gameRenderer.gameRenderState().levelRenderState.skyRenderState.skyColor; | Vector3fc sky = dev.nyxclient.compat.Old.color(mc.gameRenderer.gameRenderState().levelRenderState.skyRenderState.skyColor);
+nyxclient.mixins.json | "client": [ | "client": ["BufferBuilderMixin", "FullscreenMixin", "WindowAccess",
+fabric.mod.json | "mixins": ["nyxclient.mixins.json" | "accessWidener": "nyx.classtweaker", "mixins": ["nyxclient.mixins.json"
+fabric.mod.json | "minecraft": "~26.3" | "minecraft": "26.2"
+NyxTitleScreen.java | new OptionsScreen(this, minecraft.options) | new OptionsScreen(this, minecraft.options, false)
+PackPreview.java | pack.open().toList() | List.of(pack.open())
+Scenes.java | org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition( | org.lwjgl.glfw.GLFW.glfwSetWindowPos(
+Scenes.java | org.lwjgl.sdl.SDLVideo.SDL_GetWindowPosition( | org.lwjgl.glfw.GLFW.glfwGetWindowPos(
+Scenes.java | org.lwjgl.sdl.SDLVideo.SDL_SetWindowAlwaysOnTop(mc.getWindow().handle(), true) | org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_FLOATING, 1)
+Scenes.java | org.lwjgl.sdl.SDLVideo.SDL_SetWindowAlwaysOnTop(mc.getWindow().handle(), false) | org.lwjgl.glfw.GLFW.glfwSetWindowAttrib(mc.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_FLOATING, 0)
+Scenes.java | org.lwjgl.sdl.SDLProperties.SDL_GetPointerProperty(org.lwjgl.sdl.SDLVideo.SDL_GetWindowProperties(mc.getWindow().handle()), org.lwjgl.sdl.SDLVideo.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0L) | org.lwjgl.glfw.GLFWNativeWin32.glfwGetWin32Window(mc.getWindow().handle())
+Scenes.java | (org.lwjgl.sdl.SDLVideo.SDL_GetWindowFlags(mc.getWindow().handle()) & 0x200L) != 0 | org.lwjgl.glfw.GLFW.glfwGetWindowAttrib(mc.getWindow().handle(), org.lwjgl.glfw.GLFW.GLFW_FOCUSED) != 0
+Scenes.java | mc.player.displayItemActivation( | mc.gameRenderer.displayItemActivation(
+Scenes.java | mc.getWindow().setFullscreen(true) | mc.getWindow().toggleFullScreen()
+Scenes.java | mc.getWindow().setFullscreen(false) | mc.getWindow().toggleFullScreen()
+Scenes.java | c.computeOnClient(mc -> mc.getWindow().isExclusiveFullscreen()) == exclusive | c.computeOnClient(mc -> org.lwjgl.glfw.GLFW.glfwGetWindowMonitor(mc.getWindow().handle())) != 0
+Scenes.java | " real=" + mc.getWindow().isExclusiveFullscreen() | " real=" + (org.lwjgl.glfw.GLFW.glfwGetWindowMonitor(mc.getWindow().handle()) != 0)
+Scenes.java | OptionsScreen(null, Minecraft.getInstance().options) | OptionsScreen(null, Minecraft.getInstance().options, true)
+PlusScenes.java | net.minecraft.tags.StructureTags.ON_BURIED_TRIAL_CHAMBERS_MAPS, net.minecraft.tags.StructureTags.ON_ANCIENT_CITY_MAPS, | net.minecraft.tags.StructureTags.ON_TRIAL_CHAMBERS_MAPS,
+PlusScenes.java | net.minecraft.tags.StructureTags.ON_OCEAN_MONUMENT_MAPS, net.minecraft.tags.StructureTags.ON_JUNGLE_PYRAMID_MAPS, net.minecraft.tags.StructureTags.ABANDONED_CAMP | net.minecraft.tags.StructureTags.ON_OCEAN_EXPLORER_MAPS
+HandMixin.java | "Lnet/minecraft/client/renderer/item/ItemStackRenderState;submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;III)V" | "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem(Lnet/minecraft/world/entity/LivingEntity;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemDisplayContext;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;I)V"
+HandMixin.java | Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IFFLnet/minecraft/world/entity/HumanoidArm;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;)V | Lnet/minecraft/client/renderer/ItemInHandRenderer;renderPlayerArm(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IFFLnet/minecraft/world/entity/HumanoidArm;)V
+ItemPhysicsMixin.java | PoseStack;rotate(Lcom/mojang/math/Axis;F)V | PoseStack;mulPose(Lorg/joml/Quaternionfc;)V
+ItemPhysicsMixin.java | PoseStack pose, Axis axis, float spin, | PoseStack pose, org.joml.Quaternionfc spin,
+ItemPhysicsMixin.java | pose.rotate(axis, spin) | pose.mulPose(spin)
+SwingMixin.java | getModifiedSwingDuration | getCurrentSwingDuration
+SwingMixin.java | SwingAnimation animation,  | 
+WorldDrawMixin.java | isSectionCompiledAndVisible(Lnet/minecraft/core/BlockPos;J)Z | isSectionCompiledAndVisible(Lnet/minecraft/core/BlockPos;)Z
+nyxclient.mixins.json | ,\n		"WindowMixin" | 
+HidePlayersMixin.java | double z, float partialTicks, | double z,
+HideMixin.java | double z, float partial, | double z,
+.vsh | #include < | #moj_import <
+.vsh | #extension GL_ARB_separate_shader_objects : require | 
+.vsh | layout(location = 0)  | 
+.vsh | layout(location = 1)  | 
+.vsh | layout(location = 2)  | 
+.vsh | layout(location = 3)  | 
+.vsh | layout(location = 4)  | 
+.fsh | #include < | #moj_import <
+.fsh | #extension GL_ARB_separate_shader_objects : require | 
+.fsh | layout(location = 0)  | 
+.fsh | layout(location = 1)  | 
+.fsh | layout(location = 2)  | 
+.fsh | layout(location = 3)  | 
+.fsh | layout(location = 4)  | 
+world_text.fsh | #moj_import <minecraft:oit.glsl> | 
+.vsh | mat4 TextureMat;\n    vec4 ColorModulator;\n    vec3 ModelOffset; | vec4 ColorModulator;\n    vec3 ModelOffset;\n    mat4 TextureMat;
+.fsh | mat4 TextureMat;\n    vec4 ColorModulator;\n    vec3 ModelOffset; | vec4 ColorModulator;\n    vec3 ModelOffset;\n    mat4 TextureMat;
+# Saved keys hold the numbers of 26.3, see compat/Keys.
+module/Config.java | ? o.get("key").getAsInt() : | ? dev.nyxclient.compat.Keys.read(o.get("key").getAsInt()) :
+module/Config.java | o.addProperty("key", m.key()); | o.addProperty("key", dev.nyxclient.compat.Keys.write(m.key()));
+module/Setting.java | value = json.getAsInt(); | value = dev.nyxclient.compat.Keys.read(json.getAsInt());
+module/Setting.java | name), key);\n		}\n\n		@Override\n		JsonElement save() {\n			return new JsonPrimitive(value); | name), key);\n		}\n\n		@Override\n		JsonElement save() {\n			return new JsonPrimitive(dev.nyxclient.compat.Keys.write(value));

@@ -1,0 +1,9 @@
+classTweaker	v1	official
+inject-interface	com/mojang/blaze3d/vertex/PoseStack	dev/nyxclient/compat/Pose
+inject-interface	com/mojang/blaze3d/vertex/VertexConsumer	dev/nyxclient/compat/Vertex
+accessible	class	net/minecraft/client/renderer/chunk/SectionCopy
+accessible	field	net/minecraft/client/renderer/LevelRenderer	destructionProgress	Lit/unimi/dsi/fastutil/longs/Long2ObjectMap;
+accessible	field	net/minecraft/server/network/ServerConnectionListener	channels	Ljava/util/List;
+accessible	method	net/minecraft/client/renderer/chunk/SectionCopy	<init>	(Lnet/minecraft/world/level/chunk/LevelChunk;I)V
+accessible	method	net/minecraft/client/Minecraft	renderFrame	(Z)V
+accessible	class	net/minecraft/client/gui/Font$PreparedTextBuilder

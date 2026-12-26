@@ -26,6 +26,8 @@ public final class Scenes implements FabricClientGameTest {
 		// Out of the way: nobody needs to watch a robot play.
 		client(mc -> org.lwjgl.sdl.SDLVideo.SDL_SetWindowPosition(mc.getWindow().handle(), -8000, -8000));
 		Map<String, Runnable> scenes = new LinkedHashMap<>();
+		// Loads every class a mixin goes into; one that no longer fits fails here instead of somewhere in a game.
+		scenes.put("audit", () -> org.spongepowered.asm.mixin.MixinEnvironment.getCurrentEnvironment().audit());
 		scenes.put("lock", this::lock);
 		scenes.put("camera", this::camera);
 		scenes.put("hand", this::hand);
@@ -51,6 +53,8 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("potato", this::potato);
 		scenes.put("savings", this::savings);
 		scenes.put("packs", this::packs);
+		scenes.put("packmenu", this::packMenu);
+		scenes.put("warn", this::warn);
 		scenes.put("pie", this::pie);
 		scenes.put("preview", this::preview);
 		scenes.put("chat", this::chat);
@@ -88,7 +92,7 @@ public final class Scenes implements FabricClientGameTest {
 			world = w;
 			w.getConnection().waitForChunksRender();
 			for (var e : scenes.entrySet()) {
-				if (!only.isEmpty() && !List.of(only.split(",")).contains(e.getKey())) continue;
+				if (!only.isEmpty() && !List.of(only.split(",")).contains(e.getKey()) || e.getKey().equals("p-wild")) continue;
 				try {
 					fresh();
 					e.getValue().run();
@@ -102,6 +106,8 @@ public final class Scenes implements FabricClientGameTest {
 			}
 			closeScreen();
 		}
+		// Makes a world of its own.
+		if (List.of(only.split(",")).contains("p-wild")) scenes.get("p-wild").run();
 		if (List.of(only.split(",")).contains("lag")) {
 			try (TestSingleplayerContext w = c.worldBuilder().create()) {
 				world = w;
@@ -431,17 +437,17 @@ public final class Scenes implements FabricClientGameTest {
 	private void click(int x, int y) {
 		c.getInput().setCursorPos(x, y);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(3);
 	}
 
 	private void codes() {
-		var P = Modules.PROFILES;
+		var share = Modules.SHARE;
 		String before = c.computeOnClient(mc -> dev.nyxclient.module.Codes.make(null));
 		String[] code = new String[2];
 		client(mc -> {
 			Modules.FOG.setEnabled(true);
-			Modules.FOG.setKey(74);
+			Modules.FOG.setKey(InputConstants.KEY_J);
 			Modules.FOG_AIR.set(0.7f);
 			Modules.TRAIL_COLOR.set("Purple");
 			((dev.nyxclient.module.Setting.Text) Modules.QUICK_TEXTS.settings.getFirst()).set("/home secret");
@@ -450,6 +456,7 @@ public final class Scenes implements FabricClientGameTest {
 			code[1] = dev.nyxclient.module.Codes.make(Modules.TRAILS);
 			System.out.println("CODE " + code[0].length() + " " + code[0] + " " + code[1]);
 			check(!dev.nyxclient.module.Codes.read(code[0]).toString().contains("secret"), "a code gives away private texts");
+			check(dev.nyxclient.module.Codes.read(code[0]).toString().contains("\"key\":13"), "J is key 13 in a code, whatever the version");
 			Modules.FOG.setEnabled(false);
 			Modules.FOG.setKey(0);
 			Modules.FOG_AIR.set(3f);
@@ -459,8 +466,20 @@ public final class Scenes implements FabricClientGameTest {
 			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read("look: ```" + code[1] + "``` nice"));
 			check(Modules.TRAIL_COLOR.get().equals("Purple") && Modules.FOG_AIR.get() == 3f && Modules.LIGHT_RANGE.get() == 30f, "module code");
 			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(code[0]));
-			check(Modules.FOG.enabled() && Modules.FOG.key() == 74 && Math.abs(Modules.FOG_AIR.get() - 0.7f) < 0.001 && Modules.LIGHT_RANGE.get() == 16f, "setup code");
+			check(Modules.FOG.enabled() && Modules.FOG.key() == InputConstants.KEY_J && Math.abs(Modules.FOG_AIR.get() - 0.7f) < 0.001 && Modules.LIGHT_RANGE.get() == 16f, "setup code");
 			check(Modules.GG_TEXT.get().equals("secret"), "a code changed a private text");
+			// The launcher left it there with a shared instance.
+			var folder = net.fabricmc.loader.api.FabricLoader.getInstance().getConfigDir().resolve("nyxclient");
+			dev.nyxclient.module.Codes.undo();
+			try {
+				java.nio.file.Files.writeString(folder.resolve("use-code.txt"), code[0]);
+				dev.nyxclient.module.Config.started();
+				check(Modules.FOG.enabled() && Modules.FOG.key() == InputConstants.KEY_J && !java.nio.file.Files.exists(folder.resolve("use-code.txt")), "the launcher's code");
+				dev.nyxclient.module.Config.saveNow();
+				check(java.nio.file.Files.readString(folder.resolve("setup-code.txt")).equals(code[0]), "the code for the launcher");
+			} catch (java.io.IOException e) {
+				throw new java.io.UncheckedIOException(e);
+			}
 			dev.nyxclient.module.Codes.undo();
 			check(!Modules.FOG.enabled() && Modules.LIGHT_RANGE.get() == 30f, "undo");
 			for (String bad : new String[] {null, "", "NYX1-", "NYX1-abc", "NYX1-AAAAAAAAAAAA", code[0].substring(0, code[0].length() - 3), code[0].replace(code[0].charAt(40), 'x'), "hello"}) check(dev.nyxclient.module.Codes.read(bad) == null, "accepted " + bad);
@@ -468,11 +487,63 @@ public final class Scenes implements FabricClientGameTest {
 			((dev.nyxclient.module.Setting.Text) Modules.QUICK_TEXTS.settings.getFirst()).set("");
 			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
 			check(dev.nyxclient.module.Codes.make(null).equals(before), "not the same after going round");
-			mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(P));
+			// The HUD comes along: what shows, where and how large.
+			var hud = Modules.COMPASS;
+			boolean showed = hud.enabled();
+			float wasX = hud.x.get(), wasY = hud.y.get(), wasScale = hud.scale.get();
+			hud.setEnabled(!showed);
+			hud.x.set(0.25f);
+			hud.y.set(0.75f);
+			hud.scale.set(1.5f);
+			String moved = dev.nyxclient.module.Codes.make(null);
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
+			check(hud.enabled() == showed && hud.x.get() == wasX && hud.y.get() == wasY && hud.scale.get() == wasScale, "the HUD went back");
+			var paste = (dev.nyxclient.module.Setting.Action) share.settings.get(1);
+			var undo = share.settings.get(2);
+			String clipboard = mc.keyboardHandler.getClipboard();
+			// Something else than text on it would be lost.
+			if (!clipboard.isEmpty()) {
+				mc.keyboardHandler.setClipboard("hello");
+				paste.run.run();
+				check(paste.button.get().equals("No code found") && undo.hidden, "no code");
+				mc.keyboardHandler.setClipboard("my config " + moved);
+				paste.run.run();
+				check(paste.button.get().equals("Replace settings?") && hud.scale.get() == wasScale, "asks before it changes anything");
+				paste.run.run();
+				mc.keyboardHandler.setClipboard(clipboard);
+				check(paste.button.get().equals("Done") && !undo.hidden, "used");
+			} else dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(moved));
+			check(hud.enabled() != showed && Math.abs(hud.x.get() - 0.25f) < 0.001 && Math.abs(hud.y.get() - 0.75f) < 0.001 && hud.scale.get() == 1.5f, "a friend's HUD");
+			dev.nyxclient.module.Codes.undo();
+			check(hud.enabled() == showed && hud.scale.get() == wasScale, "undo brings the HUD back");
+			// The longest a code gets: nothing is left at its default.
+			for (var m : Modules.all()) for (var s : m.settings) {
+				if (!dev.nyxclient.module.Codes.shares(m)) continue;
+				if (s instanceof dev.nyxclient.module.Setting.Slider sl) sl.set(sl.get() > sl.min ? sl.min : sl.max);
+				else if (s instanceof dev.nyxclient.module.Setting.Toggle t) t.set(!t.get());
+				else if (s instanceof dev.nyxclient.module.Setting.Choice ch && m != Modules.INTERFACE) ch.cycle(1);
+			}
+			String full = dev.nyxclient.module.Codes.make(null);
+			System.out.println("CODE longest " + full.length());
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(full));
+			check(dev.nyxclient.module.Codes.make(null).equals(full), "everything changed comes back the same");
+			dev.nyxclient.module.Codes.use(dev.nyxclient.module.Codes.read(before));
+			mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(share));
 		});
 		shot("codes-menu", 20);
 		client(mc -> mc.gui.setScreen(new dev.nyxclient.screen.ClickGui().show(Modules.TRAILS)));
 		shot("codes-module", 20);
+		// The button at the top of every page.
+		for (String language : new String[] {"Deutsch", "English"}) {
+			client(mc -> {
+				Modules.INTERFACE.language.set(language);
+				new dev.nyxclient.screen.ClickGui().show(Modules.COMPASS);
+				mc.gui.setScreen(new dev.nyxclient.screen.ClickGui());
+			});
+			shot("codes-share-" + language, 20);
+		}
+		client(mc -> Modules.INTERFACE.language.set("As Minecraft"));
 		closeScreen();
 	}
 
@@ -655,8 +726,9 @@ public final class Scenes implements FabricClientGameTest {
 	}
 
 	private void mine() {
-		cmd("gamemode survival @s", "setblock 0 -59 3 stone", "setblock 1 -60 3 oak_slab", "item replace entity @s weapon.mainhand with wooden_pickaxe", "tp @s 0.5 -60 0.5 0 0");
 		client(mc -> mc.player.getInventory().setSelectedSlot(0));
+		c.waitTicks(3);
+		cmd("gamemode survival @s", "setblock 0 -59 3 stone", "setblock 1 -60 3 oak_slab", "item replace entity @s weapon.mainhand with wooden_pickaxe", "tp @s 0.5 -60 0.5 0 0");
 		var pos = new net.minecraft.core.BlockPos(0, -59, 3);
 		with(Modules.BREAK_FX, () -> {
 			for (String style : Modules.BREAK_STYLE.options) {
@@ -699,6 +771,35 @@ public final class Scenes implements FabricClientGameTest {
 				c.takeScreenshot("place-" + style.toLowerCase() + "-2");
 				check(c.computeOnClient(mc -> java.util.stream.IntStream.range(0, 4).anyMatch(z -> mc.level.getBlockState(new net.minecraft.core.BlockPos(0, -60, z)).is(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK))), "nothing placed");
 			}
+			client(mc -> {
+				Modules.PLACE_STYLE.set("Grow");
+				Modules.PLACE_TIME.set(0.18f);
+			});
+		});
+		// Even when the chunk is drawn again meanwhile, the real block only shows up at the end.
+		with(Modules.PLACE_FX, () -> {
+			var spot = new net.minecraft.core.BlockPos(0, -60, 1);
+			client(mc -> {
+				Modules.PLACE_TIME.set(0.5f);
+				Modules.PLACE_STYLE.set("Rise");
+			});
+			cmd("fill -3 -60 1 3 -58 4 air");
+			c.waitTicks(10);
+			c.getInput().holdKeyFor(o -> o.keyUse, 1);
+			String[] seen = new String[2];
+			for (int i = 0; i < 2; i++) {
+				int n = i;
+				client(mc -> {
+					var at = java.util.stream.IntStream.range(0, 5).mapToObj(z -> new net.minecraft.core.BlockPos(0, -60, z)).filter(p -> mc.level.getBlockState(p).is(net.minecraft.world.level.block.Blocks.DIAMOND_BLOCK)).findFirst().orElse(spot);
+					var chunk = mc.level.getChunkAt(at);
+					seen[n] = new net.minecraft.client.renderer.chunk.SectionCopy(chunk, chunk.getSectionIndex(at.getY())).getBlockState(at).getBlock().toString() + " " + mc.level.getBlockState(at).getBlock();
+					mc.levelExtractor.setSectionDirtyWithNeighbors(0, -4, 0);
+				});
+				c.waitTicks(3);
+				c.takeScreenshot("place-again-" + i);
+				c.waitTicks(n == 0 ? 20 : 1);
+			}
+			check(seen[0].contains("air") && seen[0].contains("diamond") && seen[1].matches(".*diamond.*diamond.*"), "early or never: " + seen[0] + ", then " + seen[1]);
 			client(mc -> {
 				Modules.PLACE_STYLE.set("Grow");
 				Modules.PLACE_TIME.set(0.18f);
@@ -1010,33 +1111,56 @@ public final class Scenes implements FabricClientGameTest {
 		int own = c.computeOnClient(mc -> mc.options.renderDistance().get());
 		client(mc -> mc.options.renderDistance().set(9));
 		c.waitTicks(60);
-		cmd("setblock 85 -60 -44 ender_chest");
+		// Two of a kind, so what the scans have in common may be neither of them.
+		cmd("setblock 85 -60 -44 ender_chest", "setblock -60 -60 70 ender_chest");
 		client(mc -> Modules.PIE_FINDER.setEnabled(true));
 		try {
-			for (int scan = 0; scan < 6; scan++) {
-				c.waitFor(mc -> Modules.PIE_FINDER.state().startsWith("SCAN"), 200);
-				c.waitTicks(100);
-				if (scan == 0) shot("pie-scan", 1);
-				c.waitFor(mc -> !Modules.PIE_FINDER.state().startsWith("SCAN"), 600);
-				String s = c.computeOnClient(mc -> Modules.PIE_FINDER.state());
-				System.out.println("PIE " + c.computeOnClient(mc -> mc.player.chunkPosition()) + " " + s);
-				check(s.contains("[5, -3]"), "lost it: " + s);
-				shot("pie-" + scan, 10);
-				if (s.startsWith("DONE")) return;
-				check(s.startsWith("WALK"), s);
-				String[] to = s.substring(s.lastIndexOf('[') + 1, s.lastIndexOf(']')).split(", ");
-				cmd("tp @s " + (Integer.parseInt(to[0]) * 16 + 8) + " -60 " + (Integer.parseInt(to[1]) * 16 + 8));
-				c.waitTicks(20);
-			}
-			check(false, "not found in six scans");
+			pieFinds(0, List.of("[5, -3]", "[-4, 4]"));
+			// The marks from a little away, over open land and behind a wall, with and without the switch.
+			cmd("setblock -56 -53 40 stone", "tp @s -55.5 -52 40.5 0 12");
+			shot("pie-marks", 15);
+			cmd("fill -62 -60 50 -50 -48 50 stone");
+			shot("pie-wall-through", 15);
+			client(mc -> Modules.PIE_FINDER.walls.set(false));
+			shot("pie-wall", 15);
+			client(mc -> Modules.PIE_FINDER.walls.set(true));
+			cmd("fill -62 -60 50 -50 -48 50 air");
+			// It goes on by itself once that one is out of sight.
+			cmd("tp @s 648 -60 8");
+			c.waitTicks(80);
+			check(c.computeOnClient(mc -> Modules.PIE_FINDER.state()).startsWith("LOOK [] null"), "still busy: " + c.computeOnClient(mc -> Modules.PIE_FINDER.state()));
+			cmd("setblock 600 -60 60 ender_chest");
+			pieFinds(1, List.of("[37, 3]"));
 		} finally {
 			client(mc -> {
 				Modules.PIE_FINDER.setEnabled(false);
 				mc.options.renderDistance().set(own);
 			});
-			cmd("setblock 85 -60 -44 air", "tp @s 0.5 -60 0.5");
+			cmd("setblock 600 -60 60 air", "tp @s 0.5 -60 0.5");
 			c.waitTicks(40);
+			cmd("setblock 85 -60 -44 air", "setblock -60 -60 70 air");
 		}
+	}
+
+	private void pieFinds(int before, List<String> right) {
+		for (int scan = 0; scan < 8; scan++) {
+			c.waitFor(mc -> Modules.PIE_FINDER.state().startsWith("SCAN"), 400);
+			c.waitTicks(100);
+			if (scan == 0) shot("pie-scan-" + before, 1);
+			c.waitFor(mc -> !Modules.PIE_FINDER.state().startsWith("SCAN"), 1000);
+			String s = c.computeOnClient(mc -> Modules.PIE_FINDER.state()), found = c.computeOnClient(mc -> Modules.PIE_FINDER.found().toString());
+			System.out.println("PIE " + c.computeOnClient(mc -> mc.player.chunkPosition()) + " " + s + " found " + found);
+			shot("pie-" + before + "-" + scan, 10);
+			if (c.computeOnClient(mc -> Modules.PIE_FINDER.found().size()) > before) {
+				check(right.stream().anyMatch(found::contains), "wrong chunk: " + found);
+				return;
+			}
+			check(s.startsWith("WALK"), s);
+			String[] to = s.substring(s.lastIndexOf('[') + 1, s.lastIndexOf(']')).split(", ");
+			cmd("tp @s " + (Integer.parseInt(to[0]) * 16 + 8) + " -60 " + (Integer.parseInt(to[1]) * 16 + 8));
+			c.waitTicks(20);
+		}
+		check(false, "not found in eight scans");
 	}
 
 	private void potato() {
@@ -1148,7 +1272,7 @@ public final class Scenes implements FabricClientGameTest {
 			var bytes = new java.io.ByteArrayOutputStream();
 			try (var zip = new java.util.zip.ZipOutputStream(bytes)) {
 				zip.putNextEntry(new java.util.zip.ZipEntry("pack.mcmeta"));
-				zip.write("{\"pack\":{\"description\":\"test\",\"min_format\":1,\"max_format\":9999,\"pack_format\":15,\"supported_formats\":[15,9999]}}".getBytes());
+				zip.write("{\"pack\":{\"description\":\"test\",\"min_format\":15,\"max_format\":9999,\"pack_format\":15,\"supported_formats\":[15,9999]}}".getBytes());
 				zip.closeEntry();
 			}
 			byte[] data = bytes.toByteArray();
@@ -1333,16 +1457,16 @@ public final class Scenes implements FabricClientGameTest {
 		drop();
 		check(inv(0).equals("diamond_sword 1"), "drop in the inventory");
 		// Moving it around is fine, throwing it out of the window is not.
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(3);
 		check(inv(0).isEmpty(), "a locked item can be picked up");
 		c.getInput().setCursorPos(20, 20);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(3);
 		check(c.computeOnClient(mc -> mc.player.containerMenu.getCarried().is(net.minecraft.world.item.Items.DIAMOND_SWORD)), "thrown out of the window");
 		hover(36);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(3);
 		c.takeScreenshot("lock");
 		closeScreen();
@@ -1376,7 +1500,7 @@ public final class Scenes implements FabricClientGameTest {
 		// The search field, right of "Locked items"; the menu of Nyx+ is taller.
 		c.getInput().setCursorPos(846, Modules.PLUS ? 250 : 276);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(2);
 		c.getInput().typeChars("totem");
 		c.getInput().pressKey(InputConstants.KEY_RETURN);
@@ -1392,10 +1516,9 @@ public final class Scenes implements FabricClientGameTest {
 		String[] views = {"back", "front", "first"};
 		for (String view : views) {
 			c.getInput().pressKey(o -> o.keyTogglePerspective);
-			c.waitTicks(10);
+			double half = onTheWay();
 			c.takeScreenshot("camera-to-" + view);
-			double half = away();
-			c.waitTicks(16);
+			c.waitTicks(26);
 			double end = away();
 			System.out.println("SCENE camera " + view + " halfway " + half + " then " + end);
 			check(view.equals("first") ? half > 0.5 && half < 3.8 && end < 0.01 : end > 3.5, "view " + view + " " + half + " " + end);
@@ -1408,10 +1531,9 @@ public final class Scenes implements FabricClientGameTest {
 		c.waitTicks(3);
 		check(away() > 3.5, "freelook goes behind you " + away());
 		c.getInput().releaseKey(InputConstants.KEY_LALT);
-		c.waitTicks(10);
+		double back = onTheWay();
 		c.takeScreenshot("freelook-return");
-		double back = away();
-		c.waitTicks(16);
+		c.waitTicks(26);
 		check(back > 0.3 && back < 3.8 && away() < 0.01, "freelook glides back " + back + " " + away());
 		client(mc -> Modules.FREELOOK.setEnabled(false));
 		client(mc -> Modules.CAMERA_TIME.set(0.4f));
@@ -1478,6 +1600,16 @@ public final class Scenes implements FabricClientGameTest {
 			Modules.HAND_ROLL.set(0f);
 		});
 		cmd("time set noon");
+	}
+
+	/** Waits for a moment in the middle of the glide: it goes by the clock, and ticks can be slow. */
+	private double onTheWay() {
+		double now = away();
+		for (int i = 0; i < 20 && !(now > 0.5 && now < 3.5); i++) {
+			c.waitTick();
+			now = away();
+		}
+		return now;
 	}
 
 	private double away() {
@@ -1593,7 +1725,7 @@ public final class Scenes implements FabricClientGameTest {
 		});
 		c.getInput().setCursorPos(at[0], at[1]);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(15);
 		c.takeScreenshot("keybinds");
 		client(mc -> {
@@ -1613,7 +1745,7 @@ public final class Scenes implements FabricClientGameTest {
 		c.takeScreenshot("gallery");
 		c.getInput().setCursorPos(400, 300);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(40);
 		c.takeScreenshot("gallery-large");
 	}
@@ -2011,12 +2143,25 @@ public final class Scenes implements FabricClientGameTest {
 			"Chunk: 77 -4 -49 [13 15 in r.2.-2.mca]", "Section-relative: 02 04 07"}) {
 			String out = c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s));
 			System.out.println("SCENE spoof " + s + " -> " + out);
-			check(!out.matches(".*(1234|1240|-777|-780|1300|-800|-776|r\\.2\\.-2|Chunk: 77).*"), "leaked in " + out);
+			// The made up chunk may be any number, also 1234.
+			check(!out.matches(s.startsWith("Chunk") ? ".*(r\\.2\\.-2\\.|Chunk: 77 ).*" : ".*((?<![\\d-])(1234|1240|-777|-780|1300|-800|-776)(?!\\d)|r\\.2\\.-2\\.|Chunk: 77 ).*"), "leaked in " + out);
 			check(!s.contains("-60") || out.contains("-60"), "Y changed in " + out);
 		}
 		for (String s : new String[] {"Kills: 45", "12:30:15", "18/12/2026", "1 64 99000", "Money: 168", "v1.2.3", "35 fps T: 120 (fifo) 60Hz", "2.3/50.0 ms, 24 tx"}) {
 			check(c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s)).equals(s), "changed " + s);
 		}
+		// At spawn nearly every small number is near you.
+		cmd("tp @s 5 -60 8");
+		c.waitTicks(5);
+		for (String s : new String[] {"3x3x1", "3 x 3 x 1", "Hammer 3x3x1 (Tier 2)", "16x16x16", "3 x 3", "Diamond x 5", "100x50x100", "1, 2, 3", "1 64 9000", "x: 3000"}) {
+			check(c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s)).equals(s), "changed at spawn " + s);
+		}
+		for (String s : new String[] {"5 -60 8", "X: 5 Y: 3 Z: 8", "x: 5", "home 10 64 20", "5x-60x8", "died at 1234 -60 -777"}) {
+			String out = c.computeOnClient(mc -> dev.nyxclient.ui.CoordSpoof.text(s));
+			check(!out.equals(s) && !out.matches(".*(?<![\\d-])(5|10|8|20|1234|777)(?!\\d).*"), "leaked at spawn " + out);
+		}
+		cmd("tp @s 1234 -60 -777 0 20");
+		c.waitTicks(5);
 		cmd("summon text_display ~-1.5 ~1.5 ~4 {billboard:center,text:\"home 1234 -60 -777\"}", "tellraw @s \"You are at 1234 -60 -777\"");
 		c.waitTicks(10);
 		c.takeScreenshot("spoof");
@@ -2246,13 +2391,13 @@ public final class Scenes implements FabricClientGameTest {
 	private void dragRow(double x, double a, double b, String name) {
 		c.getInput().setCursorPos(x, 149 + a * 91);
 		c.waitTicks(2);
-		c.getInput().holdMouse(1);
+		c.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		for (int i = 1; i <= 10; i++) {
 			c.getInput().setCursorPos(x, 149 + (a + (b - a) * i / 10) * 91);
 			c.waitTick();
 			if (i == 6 && name != null) c.takeScreenshot("rest-" + name);
 		}
-		c.getInput().releaseMouse(1);
+		c.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(10);
 	}
 
@@ -2360,10 +2505,10 @@ public final class Scenes implements FabricClientGameTest {
 		for (int row : new int[] {2, 3}) {
 			c.getInput().setCursorPos(640, 149 + row * 91);
 			c.waitTicks(2);
-			c.getInput().pressMouse(1);
+			c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			c.getInput().setCursorPos(640, 669);
 			c.waitTicks(2);
-			c.getInput().pressMouse(1);
+			c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 			c.waitTicks(10);
 		}
 		check(rows().equals("C D B A E F G H I"), "favorites " + rows());
@@ -2377,12 +2522,12 @@ public final class Scenes implements FabricClientGameTest {
 		// Held at the lower edge the list scrolls along.
 		c.getInput().setCursorPos(640, 149 + 2 * 91);
 		c.waitTicks(2);
-		c.getInput().holdMouse(1);
+		c.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.getInput().setCursorPos(640, 500);
 		c.waitTicks(2);
 		c.getInput().setCursorPos(640, 625);
 		c.waitTicks(60);
-		c.getInput().releaseMouse(1);
+		c.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(5);
 		check(rows().equals("D C B E F G H I A"), "scrolling along " + rows());
 		client(mc -> mc.gui.setScreen(null));
@@ -2407,7 +2552,7 @@ public final class Scenes implements FabricClientGameTest {
 		shot("worlds", 1);
 		c.getInput().setCursorPos(829, 669);
 		c.waitTicks(2);
-		c.getInput().pressMouse(1);
+		c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 		c.waitTicks(10);
 		check(rows().startsWith("Two One"), "newest first again " + rows());
 		client(mc -> mc.gui.setScreen(null));
@@ -2663,6 +2808,111 @@ public final class Scenes implements FabricClientGameTest {
 		}
 	}
 
+	/** The launcher starts the game with a server to join: no lock screen, and the setup for that server. */
+	private void straight(int port) {
+		c.waitTicks(10);
+		client(mc -> {
+			Modules.PROFILES.setEnabled(true);
+			((dev.nyxclient.module.Setting.Text) Modules.PROFILES.settings.stream().filter(x -> x.id.equals("server1")).findFirst().orElseThrow()).set("127.0.0.1:" + port);
+			dev.nyxclient.screen.menu.NyxLockScreen.unlocked = false;
+			net.minecraft.client.quickplay.QuickPlay.connect(mc, new net.minecraft.client.main.GameConfig.QuickPlayMultiplayerData("127.0.0.1:" + port), null);
+		});
+		c.waitFor(mc -> mc.player != null && mc.level != null, 600);
+		c.waitTicks(10);
+		check(c.computeOnClient(mc -> dev.nyxclient.screen.menu.NyxLockScreen.unlocked), "locked after joining");
+		var active = (dev.nyxclient.module.Setting.Choice) Modules.PROFILES.settings.stream().filter(x -> x.id.equals("active")).findFirst().orElseThrow();
+		check(active.get().equals("2"), "the server's setup is not in use: " + active.get());
+		client(mc -> mc.disconnectFromWorld(net.minecraft.client.multiplayer.ClientLevel.DEFAULT_QUIT_MESSAGE));
+		c.waitTicks(10);
+		check(active.get().equals("1"), "not back to the setup from before: " + active.get());
+		client(mc -> {
+			((dev.nyxclient.module.Setting.Text) Modules.PROFILES.settings.stream().filter(x -> x.id.equals("server1")).findFirst().orElseThrow()).set("");
+			Modules.PROFILES.setEnabled(false);
+		});
+	}
+
+	/** A tool and a chestplate about to break. */
+	private void warn() {
+		cmd("gamemode survival @s", "item replace entity @s weapon.mainhand with diamond_pickaxe[damage=1500]", "item replace entity @s armor.chest with iron_chestplate[damage=230]");
+		client(mc -> module("warnings").setEnabled(true));
+		c.waitTicks(10);
+		check(c.computeOnClient(mc -> ((dev.nyxclient.module.hud.Warnings) module("warnings")).visible()), "no warning");
+		shot("warn", 5);
+		cmd("item replace entity @s weapon.mainhand with diamond_pickaxe", "item replace entity @s armor.chest with iron_chestplate");
+		c.waitTicks(10);
+		check(!c.computeOnClient(mc -> ((dev.nyxclient.module.hud.Warnings) module("warnings")).visible()), "still a warning");
+		client(mc -> module("warnings").setEnabled(false));
+		cmd("clear @s", "gamemode creative @s");
+	}
+
+	private static void pack(java.nio.file.Path file, String about, String... textures) throws java.io.IOException {
+		java.nio.file.Files.createDirectories(file.getParent());
+		try (var zip = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(file))) {
+			zip.putNextEntry(new java.util.zip.ZipEntry("pack.mcmeta"));
+			zip.write(("{\"pack\":{\"description\":\"" + about + "\",\"min_format\":15,\"max_format\":9999,\"pack_format\":15,\"supported_formats\":[15,9999]}}").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			for (String t : textures) {
+				var image = new java.awt.image.BufferedImage(16, t.contains("stone") ? 64 : 16, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+				for (int i = 0; i < 256; i++) image.setRGB(i % 16, i / 16, (i % 16 + i / 16) % 4 < 2 ? 0xFFE0E0E0 : 0xFF505058);
+				zip.putNextEntry(new java.util.zip.ZipEntry("assets/minecraft/textures/" + t + ".png"));
+				javax.imageio.ImageIO.write(image, "png", zip);
+			}
+		}
+	}
+
+	private void packMenu() {
+		var dir = c.computeOnClient(Minecraft::getResourcePackDirectory);
+		var before = c.computeOnClient(mc -> List.copyOf(mc.options.resourcePacks));
+		var files = List.of(dir.resolve("Nyx test plain.zip"), dir.resolve("Nyx test folder/Sharp sword.zip"), dir.resolve("Nyx test folder/Stripes.zip"));
+		try {
+			pack(files.get(0), "Nothing in here");
+			pack(files.get(1), "\u00a7cA red sword", "item/diamond_sword");
+			pack(files.get(2), "Striped stone", "block/stone", "block/cobblestone", "item/bow", "gui/sprites/hud/hotbar");
+			java.util.function.Supplier<net.minecraft.client.gui.screens.Screen> packs = () -> new net.minecraft.client.gui.screens.packs.PackSelectionScreen(Minecraft.getInstance().getResourcePackRepository(), r -> {
+				Minecraft.getInstance().options.updateResourcePacks(r);
+				Minecraft.getInstance().gui.setScreen(null);
+			}, dir, net.minecraft.network.chat.Component.translatable("resourcePack.title"));
+			open(packs);
+			check(screenName().equals("NyxPackScreen"), "on: " + screenName());
+			shot("packs-top", 15);
+			// Search looks into folders.
+			c.getInput().typeChars("striped");
+			shot("packs-search", 10);
+			c.getInput().pressKey(InputConstants.KEY_RETURN);
+			c.waitTicks(3);
+			client(mc -> press(mc, "Preview"));
+			shot("packs-preview", 25);
+			c.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			c.waitTicks(15);
+			client(mc -> press(mc, "Use"));
+			shot("packs-used", 10);
+			c.getInput().pressKey(InputConstants.KEY_ESCAPE);
+			loaded();
+			check(c.computeOnClient(mc -> mc.options.resourcePacks.contains("file/Nyx test folder/Stripes.zip")), "not in use");
+			check(c.computeOnClient(mc -> mc.getResourceManager().getResource(net.minecraft.resources.Identifier.withDefaultNamespace("textures/block/stone.png")).orElseThrow().sourcePackId()).contains("Stripes"), "the game doesn't use it");
+			// Found again after a restart, where only the ids are left.
+			check(c.computeOnClient(mc -> {
+				mc.getResourcePackRepository().reload();
+				return mc.getResourcePackRepository().getSelectedIds().contains("file/Nyx test folder/Stripes.zip");
+			}), "lost by looking again");
+			client(mc -> Modules.MENU_PACKS.set(false));
+			open(packs);
+			check(!screenName().startsWith("Nyx"), "off: " + screenName());
+			closeScreen();
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		} finally {
+			client(mc -> {
+				Modules.MENU_PACKS.set(true);
+				mc.gui.setScreen(null);
+				mc.getResourcePackRepository().setSelected(java.util.stream.Stream.concat(java.util.stream.Stream.of("vanilla"), before.stream()).toList());
+				mc.options.updateResourcePacks(mc.getResourcePackRepository());
+			});
+			loaded();
+			for (var f : files) f.toFile().delete();
+			dir.resolve("Nyx test folder").toFile().delete();
+		}
+	}
+
 	/** Runs a button of the bar at the bottom by its name. */
 	private void press(Minecraft mc, String label) {
 		try {
@@ -2688,6 +2938,7 @@ public final class Scenes implements FabricClientGameTest {
 				port = Integer.parseInt(c.computeOnClient(mc -> mc.getCurrentServer().ip).replaceAll(".*:", ""));
 			}
 			guest(port);
+			straight(port);
 			vanillaTitle();
 		}
 		try (var server = c.worldBuilder().createServer(); var connection = server.connect()) {
@@ -2719,7 +2970,7 @@ public final class Scenes implements FabricClientGameTest {
 			for (int[] at : new int[][] {{640, 240}, {640, 669}}) {
 				c.getInput().setCursorPos(at[0], at[1]);
 				c.waitTicks(2);
-				c.getInput().pressMouse(1);
+				c.getInput().pressMouse(InputConstants.MOUSE_BUTTON_LEFT);
 				c.waitTicks(5);
 			}
 			shot("favorite", 15);

@@ -13,6 +13,7 @@ public final class Modules {
 	public static final Setting.Toggle MENU_LOCK = MENUS.toggle("lock", "Lock screen when the game starts", true);
 	public static final Setting.Toggle MENU_WORLDS = MENUS.toggle("worlds", "World list", true);
 	public static final Setting.Toggle MENU_SERVERS = MENUS.toggle("servers", "Server list", true);
+	public static final Setting.Toggle MENU_PACKS = MENUS.toggle("packs", "Resource packs", true);
 	public static final Setting.Toggle MENU_PAUSE = MENUS.toggle("pause", "Pause menu", true);
 	public static final Setting.Toggle MENU_DEATH = MENUS.toggle("death", "Death screen", true);
 	public static final Setting.Toggle MENU_LOADING = MENUS.toggle("loading", "Loading screens", true);
@@ -327,6 +328,7 @@ public final class Modules {
 	public static final Setting.Key SORT_KEY = SORT.key("sort_key", "Sort what you point at", InputConstants.KEY_R);
 	public static final Setting.Slider SORT_SPEED = SORT.slider("speed", "Moves per tick", 2, 1, 10, 1, "");
 	public static final HotbarScroll HOTBAR_SCROLL = new HotbarScroll();
+	public static final ShareConfig SHARE = new ShareConfig();
 	public static final Profiles PROFILES = new Profiles();
 	public static final Panic PANIC = new Panic();
 	public static final Spotify SPOTIFY = new Spotify();
@@ -353,7 +355,7 @@ public final class Modules {
 		TAGS, DAMAGE, HIT_COLOR, LOW_HEALTH, KILL_FX, TRAILS, OUTLINE, BREAK_FX, PLACE_FX, LIGHT_LEVELS, FOG, HITBOXES, CHUNKS, ITEM_PHYSICS, PARTICLES, CLUTTER, NO_GHOSTS, SKY, HIDE_PLAYERS,
 		new Minimap(), TRAJECTORY, PREVIEWS, MOTION_BLUR, COSMETICS, STREAM_GUARD, NAME_HIDE, SPOOF, ANTI_LEAK, DEBRIS, SATURATION, BLOOM, PUDDLES, MOTES, JUMPS,
 		CHAT, AUTO_GG, QUICK_TEXTS, FRIENDS, HOSTING, RECONNECT, AUTO_RECONNECT, SHOTS, TOTEMS, new Warnings(), DEATH_SPOT, AFK, PERFORMANCE, QUICK, POTATO, FAST_CRYSTALS, FAST_ANCHORS, PIE_FINDER, SMOOTH_F5, new ToggleSneak(),
-		ITEM_LOCK, SORT, BARS, HOTBAR_SCROLL, PROFILES, PANIC, new ModuleList());
+		ITEM_LOCK, SORT, BARS, HOTBAR_SCROLL, SHARE, PROFILES, PANIC, new ModuleList());
 
 	static {
 		List<Module> all = new java.util.ArrayList<>(BASE);

@@ -1,6 +1,19 @@
 plugins {
-	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
 }
+
+// Older versions: the code is written for 26.3; ports/<version> holds what differs, each step on top of the newer ones.
+// Build one with -Pmc=26.2 (or 26.1.2, ...); versions and their Fabric API are in ports/versions.properties.
+def mc = providers.gradleProperty('mc').getOrElse(project.minecraft_version)
+def versions = new Properties()
+file('ports/versions.properties').withInputStream { versions.load(it) }
+def port = mc == project.minecraft_version ? null : versions.getProperty(mc)?.split(';')
+if (mc != project.minecraft_version && port == null) throw new GradleException("no port for Minecraft $mc")
+def fabricApiVersion = port ? port[0] : project.fabric_api_version
+// Up to 1.21.11 the names in Minecraft's code are scrambled; Loom puts Mojang's in and takes them out again.
+def scrambled = mc.startsWith('1.')
+apply plugin: scrambled ? 'net.fabricmc.fabric-loom-remap' : 'net.fabricmc.fabric-loom'
 
 // -Pplus builds Nyx+: the same client with src/plus on top.
 def plus = providers.gradleProperty('plus').present
@@ -10,12 +23,17 @@ if (plus) {
 	sourceSets.main.resources.srcDir 'src/plus/resources'
 }
 
+// One file for all versions of a family: NyxClient-0.3.0+26.1.jar runs on 26.1, 26.1.1 and 26.1.2.
+if (port) base.archivesName = "${base.archivesName.get()}-${project.version}+${port[2]}"
+
 dependencies {
-	minecraft "com.mojang:minecraft:${project.minecraft_version}"
-	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+	minecraft "com.mojang:minecraft:$mc"
+	if (scrambled) mappings loom.officialMojangMappings()
+	def mod = scrambled ? 'modImplementation' : 'implementation'
+	add(mod, "net.fabricmc:fabric-loader:${project.loader_version}")
+	add(mod, "net.fabricmc.fabric-api:fabric-api:$fabricApiVersion")
 	// -Pwith=path/to/mod.jar plays the tests together with another mod, like Sodium.
-	if (providers.gradleProperty('with').present) runtimeOnly files(providers.gradleProperty('with').get())
+	if (providers.gradleProperty('with').present) add(scrambled ? 'modRuntimeOnly' : 'runtimeOnly', files(providers.gradleProperty('with').get()))
 }
 
 // Client tests: ./gradlew runClientGameTest (-Pscene=name for one). They play the game by themselves and save pictures
@@ -30,25 +48,74 @@ fabricApi {
 	}
 }
 if (plus) sourceSets.gametest.java.srcDir 'src/plustest/java'
+
+if (port) {
+	def steps = port[1].split(',').collect { file("ports/$it") }
+	def rules = steps.collectMany { dir ->
+		file("$dir/replace.txt").readLines('UTF-8').findAll { it && !it.startsWith('#') }.collect {
+			def p = it.split(' \\| ', -1)
+			if (p.length != 3) throw new GradleException("bad line in $dir/replace.txt: $it")
+			p.collect { it.replace('\\n', '\n') }
+		}
+	}
+	def tweaker = steps.collect { file("$it/nyx.classtweaker") }.findAll { it.exists() }.last()
+	loom.accessWidenerPath = tweaker
+	processResources.from(tweaker)
+	sourceSets.all { set ->
+		[java: set.java, resources: set.resources].each { kind, dirs ->
+			// Taken now, before they are swapped for the translated copy.
+			def from = dirs.srcDirs.findAll { it.exists() }
+			from += steps.collect { file(set.name == 'main' ? "$it/$kind" : "$it/$set.name/$kind") }.findAll { it.exists() }
+			if (plus && set.name == 'main') from += steps.collect { file("$it/plus/$kind") }.findAll { it.exists() }
+			def to = layout.buildDirectory.dir("port/$mc/${plus ? 'plus' : 'plain'}/$set.name/$kind")
+			def task = tasks.register("port${set.name.capitalize()}${kind.capitalize()}", Sync) {
+				from.each { dir -> it.from(dir) }
+				into to
+				// A file of the port replaces the one with the same name.
+				duplicatesStrategy = DuplicatesStrategy.INCLUDE
+				inputs.property 'rules', rules
+				doLast {
+					// The helpers in compat are written for the older version already.
+					fileTree(to).matching { include '**/*.java', '**/*.json', '**/*.vsh', '**/*.fsh', '**/*.glsl'; exclude '**/compat/**' }.each { f ->
+						def path = to.get().asFile.toPath().relativize(f.toPath()).toString().replace('\\', '/')
+						// Files with Windows line endings would slip past the rules that span lines.
+						def was = f.getText('UTF-8'), text = was.replace('\r\n', '\n')
+						rules.each { r -> if (r[0] == '*' || path.endsWith(r[0])) text = text.replace(r[1], r[2]) }
+						if (text != was) f.setText(text, 'UTF-8')
+					}
+				}
+			}
+			dirs.srcDirs = [to]
+			tasks.named(kind == 'java' ? set.compileJavaTaskName : set.processResourcesTaskName) { dependsOn task }
+		}
+	}
+}
+
 tasks.matching { it.name == 'runClientGameTest' }.configureEach {
 	environment 'SDL_WINDOW_ACTIVATE_WHEN_SHOWN', '0'
 	environment 'NYX_SCENE', providers.gradleProperty('scene').getOrElse('')
+	// The older test library gives up when loading a language takes long or a world is open to others.
+	if (scrambled) systemProperty 'fabric.client.gametest.disableNetworkSynchronizer', 'true'
 }
 
 processResources {
 	def version = project.version
-	def about = ['version': version, 'name': plus ? 'Nyx+' : 'Nyx', 'plusMixins': plus ? ', "nyxplus.mixins.json"' : '']
+	def about = ['version': version, 'name': plus ? 'Nyx+' : 'Nyx', 'minecraft': port ? port[3] : '~26.3', 'plusMixins': plus ? ', "nyxplus.mixins.json"' : '']
 	inputs.properties about
 	filesMatching('fabric.mod.json') { expand about }
 }
 
-jar { from 'LICENSE' }
+jar {
+	from 'LICENSE'
+}
+// The version is in the name already; the scrambled ones have two of these tasks.
+if (port) tasks.withType(org.gradle.jvm.tasks.Jar).configureEach { archiveVersion = '' }
 
-tasks.withType(JavaCompile).configureEach { it.options.release = 25 }
+tasks.withType(JavaCompile).configureEach { it.options.release = scrambled ? 21 : 25 }
 
 java {
-	sourceCompatibility = JavaVersion.VERSION_25
-	targetCompatibility = JavaVersion.VERSION_25
+	sourceCompatibility = scrambled ? JavaVersion.VERSION_21 : JavaVersion.VERSION_25
+	targetCompatibility = sourceCompatibility
 }
 
 // The calculator's self-check; no test library needed.

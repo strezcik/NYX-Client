@@ -37,6 +37,13 @@ abstract class GuiMixin {
 			if (!NyxLockScreen.unlocked && Modules.MENU_LOCK.get()) return new NyxLockScreen();
 			return NyxGuideScreen.due() ? new NyxGuideScreen() : new NyxTitleScreen();
 		}
+		// Straight to a server from the launcher: no need to unlock anything afterwards.
+		if (screen instanceof net.minecraft.client.gui.screens.ConnectScreen) NyxLockScreen.unlocked = true;
+		// Data packs of a new world use the same screen, but not this folder.
+		if (screen instanceof net.minecraft.client.gui.screens.packs.PackSelectionScreen packs && VanillaStyle.menu(Modules.MENU_PACKS)
+			&& ((PackAccess.Screen) packs).nyx$folder().equals(net.minecraft.client.Minecraft.getInstance().getResourcePackDirectory())) {
+			return new dev.nyxclient.screen.menu.NyxPackScreen(packs);
+		}
 		if (screen instanceof SelectWorldScreen worlds && VanillaStyle.menu(Modules.MENU_WORLDS)) {
 			return new NyxWorldScreen(((ScreenParents.Worlds) worlds).nyx$parent());
 		}

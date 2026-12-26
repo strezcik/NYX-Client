@@ -86,6 +86,14 @@ void main() {
     color.a *= exp(-y * y * 14.0) * 0.8 + 0.32 * (1.0 - y) * (1.0 - y);
     if (color.a < 0.004) discard;
 #endif
+#ifdef PLATE
+    // uv: blocks from the middle, data: half its side and the radius of the corners, extra: how filled it is.
+    vec2 q = abs(uv) - data.x + data.y;
+    float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - data.y, pixel = max(length(fwidth(uv)) * 0.7, 0.0001);
+    float wide = max(0.1, pixel), rim = 1.0 - smoothstep(wide, wide + pixel, abs(d + wide));
+    color.a *= (1.0 - smoothstep(-pixel, 0.0, d)) * max(rim * 0.95, extra * (0.55 + 0.9 * exp(d * 0.8)));
+    if (color.a < 0.004) discard;
+#endif
 #ifdef BLOCKS
     // uv: blocks from a corner, data: size of the side.
     vec2 pixel = max(fwidth(uv), vec2(0.0001)), edge = min(uv, data - uv) / pixel;

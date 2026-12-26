@@ -119,6 +119,7 @@ public final class VanillaStyle {
 			case TitleScreen s -> menu(Modules.MENU_TITLE);
 			case SelectWorldScreen s -> menu(Modules.MENU_WORLDS);
 			case JoinMultiplayerScreen s -> menu(Modules.MENU_SERVERS);
+			case net.minecraft.client.gui.screens.packs.PackSelectionScreen s -> menu(Modules.MENU_PACKS);
 			case PauseScreen s -> menu(Modules.MENU_PAUSE);
 			case LevelLoadingScreen s -> menu(Modules.MENU_LOADING);
 			case ConnectScreen s -> menu(Modules.MENU_LOADING);
