@@ -616,21 +616,23 @@ public final class VanillaStyle {
 		}
 		float scale = (float) Minecraft.getInstance().getWindow().getGuiScale();
 		float baseline = Math.round((s.nyx$y() + 7f) * scale) / scale;
-		int base = s.nyx$color();
+		// Only Minecraft's own label colour; what the text itself is coloured in is never changed.
+		int base = readable(s.nyx$color());
 		for (int i = 0; i < n; ) {
 			int j = runEnd(styles, i);
 			Style st = styles.get(i);
-			int argb = readable(st.getColor() != null ? (base & 0xFF000000) | st.getColor().getValue() : base);
+			int argb = st.getColor() != null ? (base & 0xFF000000) | st.getColor().getValue() : base;
 			pen = Text.run(rs, state.pose, state.scissor, face(st), size, arr, i, j, pen, baseline, argb, clamped);
 			i = j;
 		}
 		return true;
 	}
 
-	/** Text colours meant for vanilla's light panels would vanish on Nyx's dark glass: lift them. */
+	/** Grey labels meant for vanilla's light panels would vanish on Nyx's dark glass: lift them. Never for colours a text brings along. */
 	public static int readable(int argb) {
 		int r = argb >> 16 & 0xFF, gr = argb >> 8 & 0xFF, b = argb & 0xFF;
-		return r * 299 + gr * 587 + b * 114 < 70_000 ? (argb & 0xFF000000) | 0xE8E8EC : argb;
+		boolean grey = Math.max(r, Math.max(gr, b)) - Math.min(r, Math.min(gr, b)) < 24;
+		return grey && r * 299 + gr * 587 + b * 114 < 70_000 ? (argb & 0xFF000000) | 0xE8E8EC : argb;
 	}
 
 	private static int runEnd(List<Style> styles, int from) {

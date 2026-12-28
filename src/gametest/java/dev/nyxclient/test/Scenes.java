@@ -2029,6 +2029,35 @@ public final class Scenes implements FabricClientGameTest {
 		c.waitTicks(10);
 		c.takeScreenshot("font-tab");
 		c.getInput().releaseKey(o -> o.keyPlayerList);
+		// A server's colours are never changed, not even the nearly black ends of a gradient.
+		int[] colors = {0x0000AA, 0x00AA00, 0x00AAAA, 0xAA0000, 0xAA00AA, 0xFFAA00, 0xAAAAAA, 0x555555, 0x5555FF, 0x55FF55, 0x55FFFF, 0xFF5555, 0xFF55FF, 0xFFFF55, 0xFFFFFF, 0, 0x14001F, 0x2A0A3C, 0x1E1E1E, 0x3C3C3C, 0x000050};
+		client(mc -> {
+			var all = net.minecraft.network.chat.Component.empty();
+			for (int rgb : colors) all.append(net.minecraft.network.chat.Component.literal(String.format("%06X\n", rgb)).withColor(rgb));
+			check(dev.nyxclient.ui.VanillaStyle.readable(0xFF404040) == 0xFFE8E8EC, "vanilla's dark labels stay dark");
+			mc.gui.hud.getTabList().setFooter(all);
+		});
+		cmd("scoreboard objectives setdisplay list t");
+		c.getInput().holdKey(o -> o.keyPlayerList);
+		c.waitTicks(10);
+		try {
+			var image = javax.imageio.ImageIO.read(c.takeScreenshot("font-colors").toFile());
+			for (int rgb : colors) {
+				int found = 0;
+				for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) if ((image.getRGB(x, y) & 0xFFFFFF) == rgb) found++;
+				check(found > 40, String.format("%06X is drawn in another colour, %d pixels", rgb, found));
+			}
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		client(mc -> Modules.FONT.setEnabled(false));
+		c.waitTicks(10);
+		c.takeScreenshot("font-colors-vanilla");
+		client(mc -> {
+			Modules.FONT.setEnabled(true);
+			mc.gui.hud.getTabList().setFooter(null);
+		});
+		c.getInput().releaseKey(o -> o.keyPlayerList);
 		cmd("bossbar remove a", "scoreboard objectives remove t", "kill @e[type=text_display]", "setblock ~ ~ ~4 air", "title @s subtitle {text:\"Second line, 123\",color:gray}", "title @s title {text:\"Victory\",color:gold,bold:true}", "title @s actionbar {text:\"Action bar line\"}");
 		c.waitTicks(25);
 		c.takeScreenshot("font-title");
