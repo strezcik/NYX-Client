@@ -57,6 +57,7 @@ Accounts.java | 		mc.getPlayerSocialManager().getPresenceHandler().sendOfflinePr
 WorldHost.java | s.setGuestCommandAccess(Modules.HOSTING.commands.get()); | s.getPlayerList().setAllowCommandsForAllPlayers(Modules.HOSTING.commands.get());
 Accessories.java | RenderTypes.entityTranslucentCull( | RenderTypes.entityTranslucentCullItemTarget(
 Accessories.java | .setOitPipelines(RenderPipelines.OIT_ENTITY_CULL) | 
+PackFonts.java | , Selector selector | , java.util.function.Predicate<Identifier> selector
 WorldText.java | import net.minecraft.client.renderer.oit.OitPipelineSet; | 
 WorldText.java | 	private static final OitPipelineSet OIT = RenderPipelines.register(OitPipelineSet.builder("nyx_text", base(RenderPipeline.builder(RenderPipelines.WORLD_TEXT_SNIPPET))).build()); | 
 WorldText.java | .setOitPipelines(OIT) | 

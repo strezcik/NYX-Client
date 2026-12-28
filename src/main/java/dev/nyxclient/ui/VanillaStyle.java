@@ -30,6 +30,7 @@ import net.minecraft.world.inventory.Slot;
 import dev.nyxclient.mixin.TextStateAccess;
 import dev.nyxclient.module.Modules;
 import dev.nyxclient.ui.text.Face;
+import dev.nyxclient.ui.text.Letter;
 import dev.nyxclient.ui.text.Text;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
 import java.util.ArrayList;
@@ -144,7 +145,7 @@ public final class VanillaStyle {
 
 	/** Width of one character for vanilla's layout, in Inter when a text box is measuring. */
 	public static float advance(int cp, Style style, float vanilla) {
-		if (interWidths <= 0 || !Face.MEDIUM.has(cp) || !net.minecraft.network.chat.FontDescription.DEFAULT.equals(style.getFont())) return vanilla;
+		if (interWidths <= 0 || !Letter.inter(cp, style)) return vanilla;
 		return Text.advance(face(style), textSize, new int[] {cp}, 0, 1);
 	}
 
@@ -574,8 +575,7 @@ public final class VanillaStyle {
 		List<Style> styles = new ArrayList<>();
 		boolean ok = s.nyx$text().accept((index, style, cp) -> {
 			// Lines with icons or effects go the long way: vanilla places them, Letter swaps what Inter has.
-			if (!Face.MEDIUM.has(cp) || style.isItalic() || style.isUnderlined() || style.isStrikethrough() || style.isObfuscated()
-				|| !net.minecraft.network.chat.FontDescription.DEFAULT.equals(style.getFont())) return false;
+			if (!Letter.inter(cp, style) || style.isItalic() || style.isUnderlined() || style.isStrikethrough() || style.isObfuscated()) return false;
 			cps.add(cp);
 			styles.add(style);
 			return true;

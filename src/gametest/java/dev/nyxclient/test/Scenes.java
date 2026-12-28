@@ -38,6 +38,7 @@ public final class Scenes implements FabricClientGameTest {
 		scenes.put("keybinds", this::keybinds);
 		scenes.put("shots", this::shots);
 		scenes.put("font", this::font);
+		scenes.put("packfont", this::packfont);
 		scenes.put("bars", this::bars);
 		scenes.put("sky", this::sky);
 		scenes.put("wear", this::wear);
@@ -2062,6 +2063,81 @@ public final class Scenes implements FabricClientGameTest {
 		c.waitTicks(25);
 		c.takeScreenshot("font-title");
 		cmd("title @s clear");
+	}
+
+	/** Letters a server's pack changes are the pack's, the others and unchanged copies stay Nyx's. */
+	private void packfont() {
+		cmd("time set noon", "tellraw @s {text:\"ABC abc 123 \u00e9 plain line\",color:gold}", "title @s times 0 2000 0", "title @s title {text:\"ABC abc 123\"}",
+			"summon text_display ~ ~1.2 ~4 {billboard:center,text:\"ABC abc 123\"}");
+		try {
+			var ascii = c.computeOnClient(mc -> {
+				try (var in = mc.getResourceManager().open(net.minecraft.resources.Identifier.withDefaultNamespace("textures/font/ascii.png"))) {
+					return in.readAllBytes();
+				} catch (java.io.IOException e) {
+					throw new java.io.UncheckedIOException(e);
+				}
+			});
+			// The same picture upside down: every letter in it is another one.
+			var image = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(ascii));
+			var turned = new java.awt.image.BufferedImage(image.getWidth(), image.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < image.getHeight(); y++) for (int x = 0; x < image.getWidth(); x++) turned.setRGB(x, y / 8 * 8 + 7 - y % 8, image.getRGB(x, y));
+			var out = new java.io.ByteArrayOutputStream();
+			javax.imageio.ImageIO.write(turned, "png", out);
+			String some = "{\"providers\":[{\"type\":\"bitmap\",\"file\":\"test:mine.png\",\"height\":8,\"ascent\":7,\"chars\":[\"AB\"]}]}";
+
+			shot("packfont-none", 10);
+			pack("assets/minecraft/textures/font/ascii.png", ascii);
+			changed("", "ABCabc123\u00e9");
+			pack("assets/minecraft/font/default.json", some.getBytes(java.nio.charset.StandardCharsets.UTF_8), "assets/test/textures/mine.png", part(turned));
+			shot("packfont-some", 10);
+			changed("AB", "Cabc123\u00e9");
+			pack("assets/minecraft/textures/font/ascii.png", out.toByteArray());
+			shot("packfont-all", 10);
+			changed("ABCabc123", "\u00e9");
+		} catch (java.io.IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+		client(mc -> mc.getDownloadedPackSource().popAll());
+		c.waitTicks(10);
+		c.waitFor(mc -> mc.gui.overlay() == null);
+		changed("", "ABCabc123\u00e9");
+		cmd("title @s reset", "title @s clear", "kill @e[type=text_display]");
+	}
+
+	/** The letters A and B of the letter picture. */
+	private static byte[] part(java.awt.image.BufferedImage letters) throws java.io.IOException {
+		var out = new java.io.ByteArrayOutputStream();
+		javax.imageio.ImageIO.write(letters.getSubimage(8, 32, 16, 8), "png", out);
+		return out.toByteArray();
+	}
+
+	private void changed(String theirs, String ours) {
+		client(mc -> {
+			theirs.chars().forEach(cp -> check(dev.nyxclient.ui.text.PackFonts.changes(cp), Character.toString(cp) + " should be the pack's"));
+			ours.chars().forEach(cp -> check(!dev.nyxclient.ui.text.PackFonts.changes(cp), Character.toString(cp) + " should be Nyx's"));
+		});
+	}
+
+	/** Loads a pack the way a server's is; names and contents take turns. */
+	private void pack(Object... files) throws java.io.IOException {
+		var id = java.util.UUID.randomUUID();
+		var zip = java.nio.file.Files.createTempFile("nyx-pack", ".zip");
+		try (var z = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(zip))) {
+			z.putNextEntry(new java.util.zip.ZipEntry("pack.mcmeta"));
+			z.write("{\"pack\":{\"description\":\"test\",\"pack_format\":34,\"supported_formats\":[34,999],\"min_format\":34,\"max_format\":999}}".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+			for (int i = 0; i < files.length; i += 2) {
+				z.putNextEntry(new java.util.zip.ZipEntry((String) files[i]));
+				z.write((byte[]) files[i + 1]);
+			}
+		}
+		client(mc -> {
+			mc.getDownloadedPackSource().allowServerPacks();
+			mc.getDownloadedPackSource().popAll();
+			mc.getDownloadedPackSource().pushLocalPack(id, zip);
+		});
+		c.waitFor(mc -> mc.getResourceManager().listPacks().anyMatch(p -> p.packId().endsWith(id.toString())));
+		c.waitTicks(5);
+		c.waitFor(mc -> mc.gui.overlay() == null);
 	}
 
 	private void bars() {

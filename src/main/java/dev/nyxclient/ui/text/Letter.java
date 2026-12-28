@@ -29,10 +29,15 @@ public record Letter(Face face, int codepoint, GlyphInfo info) implements BakedG
 	/** Whose letters the line of GUI text being laid out gets; null for text in the world. */
 	public static @org.jspecify.annotations.Nullable Boolean plain;
 
+	/** Whether Nyx has this character and may draw it: other fonts and letters the server's pack changes stay as they are. */
+	public static boolean inter(int cp, Style style) {
+		return Face.MEDIUM.has(cp) && FontDescription.DEFAULT.equals(style.getFont()) && !PackFonts.changes(cp);
+	}
+
 	/** Font's lookup for one character; hands back vanilla's when Inter can't draw it. */
 	public static BakedGlyph swap(int cp, Style style, BakedGlyph vanilla) {
 		if (cp <= 32 || style.isObfuscated() || (plain != null ? plain : !VanillaStyle.on(Modules.FONT, Modules.FONT_WORLD))
-			|| !FontDescription.DEFAULT.equals(style.getFont()) || !Face.MEDIUM.has(cp)) return vanilla;
+			|| !inter(cp, style)) return vanilla;
 		long key = (long) cp << 1 | (style.isBold() ? 1 : 0);
 		Letter l = CACHE.get(key);
 		// The info changes with the resource pack.
