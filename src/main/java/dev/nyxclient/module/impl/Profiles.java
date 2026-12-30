@@ -60,6 +60,7 @@ public final class Profiles extends Flag {
 		setEnabled(true);
 	}
 
+	@Override
 	public void pressed(int key) {
 		for (int i = 0; i < SLOTS; i++) {
 			if (keys[i].get() == key) active.set(String.valueOf(i + 1));

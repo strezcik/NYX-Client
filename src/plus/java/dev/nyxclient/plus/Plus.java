@@ -38,7 +38,7 @@ public final class Plus {
 
 	/** Derp first: whatever really needs to look somewhere has the last word. */
 	public static final List<Module> ALL = List.of(new Help.Derp(),
-		KILL_AURA, new Fight.TeleportAura(), new Fight.TriggerBot(), new Fight.AutoClicker(), AIM_ASSIST, REACH, VELOCITY, CRITICALS, Fight.BACKTRACK, NO_COOLDOWN, W_TAP, SHIELD_BREAKER, STUN_SLAM, BIG_BOXES,
+		KILL_AURA, new Fight.TeleportAura(), new Fight.TriggerBot(), new Fight.AutoClicker(), AIM_ASSIST, REACH, VELOCITY, CRITICALS, Fight.BACKTRACK, NO_COOLDOWN, W_TAP, SHIELD_BREAKER, STUN_SLAM, new Fight.SpearSwap(), BIG_BOXES,
 		new Help.Surround(), new Help.HoleFill(), new Help.AutoTrap(), new Fight.AutoTotem(), new Fight.AutoArmor(), new Fight.AutoPot(), new Fight.AutoSoup(), new Fight.CrystalAura(), new Fight.AnchorAura(), new Fight.BowAimbot(),
 		Move.FLY, new Move.Speed(), Move.STEP, new Move.Spider(), Move.JESUS, Move.NO_FALL, Move.NO_SLOW, Move.LONG_JUMP, Move.HIGH_JUMP, new Move.ElytraFly(), new Move.BoatFly(), Move.BLINK, Move.TIMER,
 		Move.SAFE_WALK, Move.PARKOUR, Move.AUTO_WALK, Move.OMNI_SPRINT, Move.INVENTORY_MOVE,

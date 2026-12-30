@@ -22,6 +22,7 @@ public final class PlusScenes {
 		this.s = s;
 		scenes.put("p-combat", scene(this::combat));
 		scenes.put("p-fight", scene(this::fight));
+		scenes.put("p-spear", scene(this::spear));
 		scenes.put("p-bots", scene(this::bots));
 		scenes.put("p-items", scene(this::items));
 		scenes.put("p-blasts", scene(this::blasts));
@@ -239,6 +240,58 @@ public final class PlusScenes {
 			s.c.waitTicks(2);
 			s.check(mob("zombie") < 20, "hit did not count");
 		});
+	}
+
+	/** Presses the lunge key; how far the server saw you go, and that your own item is back in hand. */
+	private double lunge() {
+		s.cmd("tp @s 0.5 -60 0.5 0 0");
+		s.c.waitTicks(25);
+		s.c.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		s.c.waitTicks(15);
+		s.check(client(mc -> mc.player.getInventory().getSelectedSlot()).equals(0), "slot not restored");
+		s.check(server(p -> p.getInventory().getSelectedSlot()) == 0, "server still has the spear in hand");
+		return server(p -> p.getZ() - 0.5);
+	}
+
+	private int worn(int slot) {
+		return server(p -> p.getInventory().getItem(slot).getDamageValue());
+	}
+
+	private void spear() {
+		reset();
+		s.cmd("gamemode survival @s", "effect give @s saturation 1 10", "item replace entity @s hotbar.0 with iron_sword",
+			"item replace entity @s hotbar.3 with iron_spear[enchantments={lunge:1}]", "item replace entity @s hotbar.5 with iron_spear[enchantments={lunge:3}]");
+		s.client(mc -> {
+			mc.player.getInventory().setSelectedSlot(0);
+			((Setting.Key) setting(Modules.all().stream().filter(m -> m.id.equals("spear_swap")).findFirst().orElseThrow(), "use"))
+				.set(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+		});
+		s.check(Math.abs(lunge()) < 0.1, "lunged while off");
+		with("spear_swap", () -> {
+			zombie(3.5, "");
+			double far = lunge();
+			s.check(far > 1.5, "went only " + far);
+			s.check(worn(5) > 0 && worn(3) == 0, "not the spear with the most Lunge");
+			s.check(mob("zombie") < 20, "the jab did not hit");
+			s.cmd("kill @e[type=zombie]");
+			System.out.println("PLUS lunge " + far);
+
+			// Your own pick in the meantime stays.
+			s.c.getInput().pressKey(com.mojang.blaze3d.platform.InputConstants.KEY_G);
+			s.client(mc -> mc.player.getInventory().setSelectedSlot(7));
+			s.c.waitTicks(10);
+			s.check(client(mc -> mc.player.getInventory().getSelectedSlot()).equals(7), "took over your own pick");
+			s.client(mc -> mc.player.getInventory().setSelectedSlot(0));
+
+			// Nothing to lunge with: nothing happens.
+			s.cmd("item replace entity @s hotbar.3 with iron_spear", "item replace entity @s hotbar.5 with air");
+			zombie(3.5, "");
+			s.check(Math.abs(lunge()) < 0.1 && mob("zombie") == 20, "used a spear without Lunge");
+		});
+		with("spear_swap", () -> {
+			lunge();
+			s.check(mob("zombie") < 20, "the plain jab did not hit");
+		}, "lunge", false, "back", 6);
 	}
 
 	private void fight() {

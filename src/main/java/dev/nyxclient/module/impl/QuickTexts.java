@@ -19,6 +19,7 @@ public final class QuickTexts extends Flag {
 		}
 	}
 
+	@Override
 	public void pressed(int key) {
 		for (int i = 0; i < SLOTS; i++) {
 			if (keys[i].get() == key) ChatExtras.say(texts[i].get());

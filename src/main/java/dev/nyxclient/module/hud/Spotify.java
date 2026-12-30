@@ -129,6 +129,7 @@ public final class Spotify extends HudModule {
 		}
 	}
 
+	@Override
 	public void pressed(int key) {
 		if (track() == null) return;
 		if (key == play.get()) Player.send("playpause");

@@ -107,6 +107,10 @@ public abstract class Module {
 	protected void onDisable() {
 	}
 
+	/** A key went down while playing and enabled, for modules with keys of their own. */
+	public void pressed(int key) {
+	}
+
 	/** Runs at the end of each client tick while enabled. */
 	public void tick() {
 	}

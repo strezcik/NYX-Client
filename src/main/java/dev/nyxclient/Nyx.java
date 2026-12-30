@@ -64,9 +64,9 @@ public final class Nyx implements ClientModInitializer {
 		for (Module m : Modules.all()) {
 			if (m.key() == key && !m.holds()) m.toggle();
 		}
-		if (Modules.QUICK_TEXTS.enabled()) Modules.QUICK_TEXTS.pressed(key);
-		if (Modules.PROFILES.enabled()) Modules.PROFILES.pressed(key);
-		if (Modules.SPOTIFY.enabled()) Modules.SPOTIFY.pressed(key);
+		for (Module m : Modules.all()) {
+			if (m.enabled()) m.pressed(key);
+		}
 	}
 
 	/** What a key mapping is set to. */

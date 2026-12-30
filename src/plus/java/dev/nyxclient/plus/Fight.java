@@ -491,6 +491,72 @@ public final class Fight {
 		}
 	}
 
+	/** The jab goes out together with the swap: the server still goes by the cooldown of what you held before. */
+	static final class SpearSwap extends Flag {
+		final Setting.Key use = key("use", "Lunge key", 0);
+		final Setting.Toggle lunge = toggle("lunge", "Only when it can lunge", true);
+		final Setting.Slider back = slider("back", "Swap back after", 1, 1, 20, 1, " ticks");
+		private int own = -1, spear, wait;
+
+		SpearSwap() {
+			super("spear_swap", Category.COMBAT, "Spear Swap", "One key takes the spear from your hotbar, lunges and swaps back", false);
+		}
+
+		private static int level(ItemStack s) {
+			for (var e : s.getEnchantments().entrySet()) if (e.getKey().is(Enchantments.LUNGE)) return e.getIntValue();
+			return 0;
+		}
+
+		/** Minecraft's own conditions for a lunge. */
+		private static boolean canLunge(LocalPlayer p) {
+			return !p.isInWater() && !p.isPassenger() && !p.isFallFlying() && (p.isCreative() || p.getFoodData().getFoodLevel() > 6);
+		}
+
+		/** The spear with the most Lunge, the held one first; -1 if there is none. */
+		private int find() {
+			var inv = mc().player.getInventory();
+			int best = -1, most = lunge.get() ? 0 : -1;
+			for (int i = 0; i < 9; i++) {
+				int slot = (inv.getSelectedSlot() + i) % 9;
+				ItemStack s = inv.getItem(slot);
+				if (!s.has(DataComponents.PIERCING_WEAPON) || level(s) <= most) continue;
+				best = slot;
+				most = level(s);
+			}
+			return best;
+		}
+
+		@Override
+		public void pressed(int key) {
+			if (key != use.get() || own >= 0 || !playing()) return;
+			LocalPlayer p = mc().player;
+			if (p.isSpectator() || p.isUsingItem() || p.isHandsBusy() || lunge.get() && !canLunge(p)) return;
+			int slot = find();
+			if (slot < 0) return;
+			var inv = p.getInventory();
+			ItemStack s = inv.getItem(slot);
+			// The server forgives five ticks; one is kept for the way there.
+			if (p.cannotAttackWithItem(s, 4)) return;
+			own = inv.getSelectedSlot();
+			spear = slot;
+			wait = Math.round(back.get());
+			inv.setSelectedSlot(slot);
+			mc().gameMode.piercingAttack(s.getAttackAnimation(), s.get(DataComponents.PIERCING_WEAPON));
+		}
+
+		@Override
+		public void tick() {
+			if (own >= 0 && wait-- <= 0) onDisable();
+		}
+
+		/** Back to what you held, unless you have picked something else since. */
+		@Override
+		protected void onDisable() {
+			if (own >= 0 && mc().player != null && mc().player.getInventory().getSelectedSlot() == spear) mc().player.getInventory().setSelectedSlot(own);
+			own = -1;
+		}
+	}
+
 	/** One jump a tick is all the server takes, and none further than ten blocks. */
 	static final class TeleportAura extends Flag {
 		final Setting.Slider range = slider("range", "Enemies within", 12, 3, 40, 1, " blocks");
