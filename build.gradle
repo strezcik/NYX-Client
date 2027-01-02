@@ -23,7 +23,7 @@ if (plus) {
 	sourceSets.main.resources.srcDir 'src/plus/resources'
 }
 
-// One file for all versions of a family: NyxClient-0.4.3+26.1.jar runs on 26.1, 26.1.1 and 26.1.2.
+// One file for all versions of a family: NyxClient-0.4.4+26.1.jar runs on 26.1, 26.1.1 and 26.1.2.
 if (port) base.archivesName = "${base.archivesName.get()}-${project.version}+${port[2]}"
 
 dependencies {

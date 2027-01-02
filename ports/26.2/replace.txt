@@ -47,6 +47,11 @@ ChamsMixin.java | tint, sprite, outline) | tint, sprite, outline, breaking)
 plus/Chams.java | overlay, color, null, 0) | overlay, color, null, 0, null)
 plus/Fight.java | mc().gameMode.dropItem(p, false) | p.drop(false)
 plus/Fight.java | piercingAttack(s.getAttackAnimation(), | piercingAttack(
+plus/Find.java | .forEachBlockEntityTag(packet.x(), packet.z(), (pos, type, tag) -> given(pos, type)); | .getBlockEntitiesTagsConsumer(packet.x(), packet.z()).accept((pos, type, tag) -> given(pos, type));
+plus/Find.java | packet.chunkData() | packet.getChunkData()
+plus/Find.java | packet.x() | packet.getX()
+plus/Find.java | packet.z() | packet.getZ()
+plus/Find.java | LevelEvent.PARTICLES_AND_SOUND_DESTROY_BLOCK | LevelEvent.PARTICLES_DESTROY_BLOCK
 plus/Hands.java | import net.minecraft.network.protocol.game.ServerboundPunchPacket; | 
 plus/Hands.java | p.swing(InteractionHand.MAIN_HAND, p.getMainHandItem().getAttackAnimation(), false); | p.swing(InteractionHand.MAIN_HAND);
 plus/Hands.java | p.connection.send(ServerboundPunchPacket.INSTANCE); | 

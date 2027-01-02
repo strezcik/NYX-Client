@@ -42,7 +42,7 @@ public final class Plus {
 		new Help.Surround(), new Help.HoleFill(), new Help.AutoTrap(), new Fight.AutoTotem(), new Fight.AutoArmor(), new Fight.AutoPot(), new Fight.AutoSoup(), new Fight.CrystalAura(), new Fight.AnchorAura(), new Fight.BowAimbot(),
 		Move.FLY, new Move.Speed(), Move.STEP, new Move.Spider(), Move.JESUS, Move.NO_FALL, Move.NO_SLOW, Move.LONG_JUMP, Move.HIGH_JUMP, new Move.ElytraFly(), new Move.BoatFly(), Move.BLINK, Move.TIMER,
 		Move.SAFE_WALK, Move.PARKOUR, Move.AUTO_WALK, Move.OMNI_SPRINT, Move.INVENTORY_MOVE,
-		See.ESP, See.CHAMS, See.VALUABLES, See.STORAGE, See.SEARCH, See.LIGHT, See.XRAY, See.NAMES, See.FREECAM, See.NO_RENDER, See.CRUMBS, See.LOGOUTS, See.NEW_CHUNKS, SUS,
+		See.ESP, See.CHAMS, See.VALUABLES, See.STORAGE, See.SEARCH, See.LIGHT, See.XRAY, See.NAMES, See.FREECAM, See.NO_RENDER, See.CRUMBS, See.LOGOUTS, See.NEW_CHUNKS, SUS, Find.LOCATOR, Find.NOISES, Find.HIDDEN, Find.ENTITIES,
 		Help.SCAFFOLD, Help.FAST_BREAK, new Help.FastPlace(), Help.AUTO_TOOL, new Help.AutoMine(), Help.PACKET_MINE, Build.AREA_MINER, Build.BUILDER,
 		new Scan(), new Help.AutoRespawn(), new Help.AntiAfk(), new Help.FakePlayer());
 
@@ -70,6 +70,8 @@ public final class Plus {
 	/** Before the server's change is in the world. */
 	public static void changing(net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState now) {
 		SUS.changing(pos, now);
+		Find.HIDDEN.changing(pos, now);
+		Find.ENTITIES.changing(pos, now);
 	}
 
 	public static void frame() {

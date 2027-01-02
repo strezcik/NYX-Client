@@ -559,6 +559,7 @@ public final class See {
 		Plus.KILL_AURA.draw(partial);
 		Fight.BACKTRACK.draw();
 		Build.draw();
+		Find.draw();
 		if (ESP.enabled() && !ESP_STYLE.get().equals("Glow")) {
 			GizmoStyle style = style(ESP_COLOR, ESP_STYLE.get().equals("Box") ? 0 : 0.2f);
 			for (Entity e : mc().level.entitiesForRendering()) {

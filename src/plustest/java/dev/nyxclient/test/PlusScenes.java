@@ -28,6 +28,10 @@ public final class PlusScenes {
 		scenes.put("p-blasts", scene(this::blasts));
 		scenes.put("p-see", scene(this::see));
 		scenes.put("p-sus", scene(this::sus));
+		scenes.put("p-locate", scene(this::locate));
+		scenes.put("p-noise", scene(this::noise));
+		scenes.put("p-hidden", scene(this::hidden));
+		scenes.put("p-saved", scene(this::saved));
 		scenes.put("p-wild", scene(this::wild));
 		scenes.put("p-dig", scene(this::dig));
 		scenes.put("p-build", scene(this::build));
@@ -970,6 +974,195 @@ public final class PlusScenes {
 		for (String b : built) if (!b.contains("farmland")) s.cmd(b.startsWith("setblock") ? b.replaceAll(" [a-z_]+$", " air") : b.replaceAll(" [a-z_]+(\\[.*])?$", " air"));
 	}
 
+	private void enemy(double x, double y, double z) {
+		s.world.getServer().runOnServer(sv -> {
+			var e = sv.getPlayerList().getPlayerByName("Enemy");
+			e.setNoGravity(true);
+			// The server tells nobody of a player who has not had a tick.
+			e.doTick();
+			e.snapTo(x, y, z, 180, 0);
+			sv.overworld().getChunkSource().move(e);
+			sv.overworld().getWaypointManager().remakeConnections(e);
+		});
+	}
+
+	private net.minecraft.world.phys.Vec3 enemyAt() {
+		return s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.LOCATOR.at(java.util.UUID.nameUUIDFromBytes("Enemy".getBytes())));
+	}
+
+	/** Someone far away whom the server never shows: only their direction comes through. */
+	private void locate() {
+		reset();
+		s.cmd("gamemode creative @s", "gamerule locator_bar true", "time set noon");
+		join();
+		enemy(700.5, -30, 2500.5);
+		s.c.waitTicks(10);
+		with("player_locator", () -> {
+			s.check(client(mc -> mc.level.players().size()).equals(1), "the client sees the other player");
+			s.check(enemyAt() == null, "knows it from one direction: " + enemyAt());
+			shot("locate-before", 5);
+			for (int x = 0; x <= 260; x += 10) {
+				s.cmd("tp @s " + x + " -60 0.5 -15 0");
+				s.c.waitTicks(3);
+			}
+			var at = enemyAt();
+			s.check(at != null && Math.hypot(at.x - 700, at.z - 2500) < 60, "measured " + at);
+			System.out.println("PLUS located " + at + " instead of 700 2500");
+			shot("locate-far", 5);
+
+			// They move on: the old directions are forgotten.
+			enemy(-900.5, -30, 1500.5);
+			for (int x = 260; x >= -200; x -= 10) {
+				s.cmd("tp @s " + x + " -60 0.5 30 0");
+				s.c.waitTicks(3);
+			}
+			at = enemyAt();
+			s.check(at != null && Math.hypot(at.x + 900, at.z - 1500) < 60, "after moving: " + at);
+			System.out.println("PLUS located " + at + " instead of -900 1500");
+
+			// Nearer than that the server tells the chunk.
+			s.cmd("tp @s 0.5 -60 0.5 0 0");
+			enemy(8.5, -30, 300.5);
+			s.c.waitTicks(10);
+			at = enemyAt();
+			s.check(at != null && Math.hypot(at.x - 8, at.z - 300) < 12, "nearby: " + at);
+			shot("locate-near", 5);
+		});
+		s.world.getServer().runOnServer(sv -> sv.getPlayerList().remove(sv.getPlayerList().getPlayerByName("Enemy")));
+	}
+
+	private String heard(int x, int y, int z) {
+		return s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.NOISES.at(new net.minecraft.core.BlockPos(x, y, z)));
+	}
+
+	/** Makes the client see plain stone where a base is, as an anti-ESP does. */
+	private void hide(int x1, int y1, int z1, int x2, int y2, int z2) {
+		s.client(mc -> net.minecraft.core.BlockPos.betweenClosed(x1, y1, z1, x2, y2, z2).forEach(p -> mc.level.setBlock(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 0)));
+	}
+
+	private void noise() {
+		reset();
+		s.cmd("gamemode creative @s", "time set noon", "tp @s 0.5 -60 0.5 0 5", "fill -4 -60 38 8 -57 46 stone", "setblock 0 -59 40 chest", "setblock 5 -59 42 sticky_piston[facing=up]", "setblock 7 -59 42 dispenser");
+		s.c.waitTicks(10);
+		hide(0, -59, 40, 7, -59, 42);
+		with("noise_finder", () -> {
+			s.world.getServer().runOnServer(sv -> {
+				var l = sv.overworld();
+				var chest = new net.minecraft.core.BlockPos(0, -59, 40);
+				l.blockEvent(chest, net.minecraft.world.level.block.Blocks.CHEST, 1, 1);
+				l.destroyBlock(new net.minecraft.core.BlockPos(-3, -58, 45), false);
+				l.destroyBlock(new net.minecraft.core.BlockPos(-3, -60, 5), false);
+				l.globalLevelEvent(1023, new net.minecraft.core.BlockPos(500, -60, 500), 0);
+				// What a cow or a zombie does is no news.
+				l.playSound(null, new net.minecraft.core.BlockPos(2, -60, 12), net.minecraft.sounds.SoundEvents.ZOMBIE_AMBIENT, net.minecraft.sounds.SoundSource.HOSTILE, 1, 1);
+				l.playSound(null, new net.minecraft.core.BlockPos(-2, -60, 12), net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 1, 1);
+			});
+			s.cmd("setblock 5 -59 43 redstone_block", "setblock 7 -59 43 redstone_block");
+			s.c.waitTicks(10);
+			s.check("Chest".equals(heard(0, -59, 40)), "chest: " + heard(0, -59, 40));
+			s.check("Sticky Piston".equals(heard(5, -59, 42)), "piston: " + heard(5, -59, 42));
+			s.check("Dispenser".equals(heard(7, -59, 42)), "dispenser: " + heard(7, -59, 42));
+			s.check("Stone".equals(heard(-3, -58, 45)), "mined: " + heard(-3, -58, 45));
+			s.check(heard(-2, -60, 12) != null, "player not heard");
+			s.check(heard(2, -60, 12) == null, "a zombie counts");
+			s.check(heard(-3, -60, 5) == null, "right next to you");
+			shot("noise", 5);
+		});
+		s.cmd("fill -4 -60 38 8 -57 46 air");
+	}
+
+	private void hidden() {
+		reset();
+		s.cmd("gamemode creative @s", "time set noon", "tp @s 0.5 -60 0.5 0 5", "fill 16 -60 32 31 -56 47 stone", "fill 20 -58 36 23 -58 36 chest", "setblock 26 -58 40 spawner", "setblock 2 -60 20 chest");
+		s.c.waitTicks(10);
+		var change = new net.minecraft.core.BlockPos(29, -58, 44);
+		s.world.getServer().runOnServer(sv -> {
+			// The chunk as an anti-ESP that forgets what blocks hold sends it: stone everywhere.
+			var chunk = sv.overworld().getChunk(1, 2);
+			var real = new java.util.HashMap<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState>();
+			for (var p : chunk.getBlockEntities().keySet()) real.put(p, chunk.getBlockState(p));
+			java.util.function.BiConsumer<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> put = (p, b) -> chunk.getSection(chunk.getSectionIndex(p.getY())).setBlockState(p.getX() & 15, p.getY() & 15, p.getZ() & 15, b);
+			real.keySet().forEach(p -> put.accept(p, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()));
+			sv.getPlayerList().getPlayers().getFirst().connection.send(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, sv.overworld().getLightEngine(), null, null));
+			real.forEach(put);
+		});
+		s.c.waitTicks(5);
+		s.c.waitTicks(20);
+		try {
+			// By the clock, and the test runs faster than that.
+			Thread.sleep(5000);
+		} catch (InterruptedException e) {
+			throw new AssertionError(e);
+		}
+		with("hidden_blocks", () -> {
+			s.world.getServer().runOnServer(sv -> sv.getPlayerList().getPlayers().getFirst().connection.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(change, net.minecraft.world.level.block.Blocks.STONE.defaultBlockState())));
+			s.c.waitTicks(5);
+			s.check(client(mc -> mc.level.getBlockState(new net.minecraft.core.BlockPos(20, -58, 36)).is(net.minecraft.world.level.block.Blocks.STONE)).equals(true), "the test did not hide the chest");
+			var got = s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.HIDDEN.blocks());
+			s.check(got.size() == 5 && got.contains(new net.minecraft.core.BlockPos(20, -58, 36)) && got.contains(new net.minecraft.core.BlockPos(26, -58, 40)), "found " + got);
+			s.check(s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.HIDDEN.changed()).equals(java.util.Set.of(change)), "changes: " + client(mc -> dev.nyxclient.plus.Find.HIDDEN.changed()));
+			s.cmd("tp @s 10.5 -58 12.5 -25 0");
+			shot("hidden", 10);
+			// Shown after all, it is no longer hidden.
+			s.world.getServer().runOnServer(sv -> sv.overworld().getChunkSource().blockChanged(new net.minecraft.core.BlockPos(20, -58, 36)));
+			s.c.waitTicks(5);
+			s.check(s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.HIDDEN.blocks().size()) == 4, "a shown chest still counts");
+		});
+		s.cmd("fill 16 -60 32 31 -56 47 air", "setblock 2 -60 20 air");
+	}
+
+	private java.util.Set<net.minecraft.core.BlockPos> savedNow() {
+		s.c.waitTicks(15);
+		return s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.ENTITIES.saved());
+	}
+
+	private void saved() {
+		reset();
+		// Out and back in, so nothing of the scenes before is remembered.
+		s.cmd("gamemode creative @s", "time set noon", "execute in the_nether run tp @s 0.5 100 0.5");
+		s.c.waitTicks(40);
+		s.cmd("execute in overworld run tp @s 0.5 -60 0.5 0 5");
+		s.c.waitTicks(40);
+		var far = new net.minecraft.core.BlockPos(3, -60, 30);
+		var near = new net.minecraft.core.BlockPos(0, -60, 4);
+		// Before it is switched on.
+		s.cmd("setblock 3 -60 30 chest", "setblock 0 -60 4 barrel");
+		with("block_entity_debug", () -> {
+			s.check(savedNow().equals(java.util.Set.of(far, near)), "saved " + savedNow());
+			// Hidden again, one block and then the whole chunk without a word about the chest.
+			s.world.getServer().runOnServer(sv -> {
+				var stone = net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+				var line = sv.getPlayerList().getPlayers().getFirst().connection;
+				line.send(new net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket(far, stone));
+				var chunk = sv.overworld().getChunk(0, 1);
+				var chest = chunk.getBlockEntities().remove(far);
+				var section = chunk.getSection(chunk.getSectionIndex(far.getY()));
+				var real = section.setBlockState(far.getX() & 15, far.getY() & 15, far.getZ() & 15, stone);
+				line.send(new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(chunk, sv.overworld().getLightEngine(), null, null));
+				section.setBlockState(far.getX() & 15, far.getY() & 15, far.getZ() & 15, real);
+				chunk.getBlockEntities().put(far, chest);
+			});
+			s.check(savedNow().contains(far), "forgot the chest when it was hidden");
+			s.check(client(mc -> mc.level.getBlockState(far).is(net.minecraft.world.level.block.Blocks.STONE)).equals(true), "the test did not hide the chest");
+			shot("saved", 5);
+			// Broken in front of you, it is gone for good.
+			s.cmd("setblock 0 -60 4 air");
+			s.check(savedNow().equals(java.util.Set.of(far)), "a broken barrel stays: " + savedNow());
+			s.cmd("tp @s 3000 -60 0.5");
+			s.c.waitTicks(20);
+			s.check(savedNow().isEmpty(), "still saved out of range");
+			s.cmd("tp @s 0.5 -60 0.5 0 5");
+			s.c.waitTicks(40);
+			s.check(savedNow().contains(far), "not sent again");
+			s.cmd("execute in the_nether run tp @s 0.5 100 0.5");
+			s.c.waitTicks(40);
+			s.check(!savedNow().contains(far), "still saved in another world");
+			s.cmd("execute in overworld run tp @s 0.5 -60 0.5 0 5");
+			s.c.waitTicks(40);
+		});
+		s.cmd("setblock 3 -60 30 air");
+	}
+
 	/** Land nobody has touched should stay nearly unmarked. Leaves the test world, so on its own. */
 	private void wild() {
 		var old = s.world;
@@ -980,7 +1173,7 @@ public final class PlusScenes {
 			s.world = w;
 			s.client(mc -> mc.options.renderDistance().set(10));
 			s.cmd("gamemode spectator @a");
-			with("sus_chunks", () -> {
+			with("hidden_blocks", () -> with("noise_finder", () -> with("sus_chunks", () -> {
 				int all = 0, wrong = 0;
 				var places = new java.util.LinkedHashMap<String, net.minecraft.core.BlockPos>();
 				places.put("start", new net.minecraft.core.BlockPos(0, 0, 0));
@@ -1009,12 +1202,15 @@ public final class PlusScenes {
 						}
 						return marked + " " + loaded + " " + b;
 					});
-					System.out.println("PLUS ok wild " + e.getKey() + ": " + got);
+					var falsely = s.c.computeOnClient(mc -> dev.nyxclient.plus.Find.HIDDEN.blocks().size() + " hidden, " + dev.nyxclient.plus.Find.HIDDEN.changed().size() + " changes, heard " + dev.nyxclient.plus.Find.NOISES.all());
+					System.out.println("PLUS ok wild " + e.getKey() + ": " + got + " | " + falsely);
+					// Now and then something in the sea changes twice within a tick.
+					s.check(falsely.matches("0 hidden, [0-5] changes, heard \\[]"), e.getKey() + ": " + falsely);
 					wrong += Integer.parseInt(got.split(" ")[0]);
 					all += Integer.parseInt(got.split(" ")[1]);
 				}
 				s.check(all > 1000 && wrong < all / 100, wrong + " of " + all + " untouched chunks marked");
-			});
+			})));
 		} finally {
 			s.world = old;
 		}

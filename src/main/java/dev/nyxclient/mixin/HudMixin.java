@@ -80,6 +80,7 @@ abstract class HudMixin {
 	@Inject(method = "extractCrosshair", at = @At("HEAD"))
 	private void nyx$tags(GuiGraphicsExtractor g, DeltaTracker delta, CallbackInfo ci) {
 		dev.nyxclient.ui.ChunkMarks.icons(g);
+		dev.nyxclient.ui.WorldLabels.draw(g);
 		WorldTags.draw(g);
 	}
 
